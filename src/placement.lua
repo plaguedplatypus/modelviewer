@@ -11,6 +11,7 @@ local maxTileRange = 40
 local placed = {}
 local active
 local drawOrder = {}
+local viewportBounds
 local nextOrder = 0
 local placing = false
 local placeButton
@@ -99,6 +100,40 @@ local function applyCamera(item)
     if previous then item.group:DeleteCamera(previous) end
 end
 
+-- Read the game view's bounds while keeping every model group on the plugin layer.
+-- Layout can move or resize the game view without resizing the client window.
+local function updateViewport(parent)
+    local x, y = 0, 0
+    local width, height = parent.width, parent.height
+    if width <= 0 or height <= 0 then return false end
+
+    local viewportId = id.Component.TOPLEVEL_V2__GAMEVIEW_WINDOW_CONTENT
+    local viewport = viewportId and ui.Interfaces:GetComponent(viewportId)
+    if viewport and viewport.type == ui.ComponentType.LAYER and viewport.visibleGlobal
+        and viewport.width > 0 and viewport.height > 0 then
+        local origin, parentOrigin = viewport.xyGlobal, parent.xyGlobal
+        local left = math.floor(origin.x - parentOrigin.x + 0.5)
+        local top = math.floor(origin.y - parentOrigin.y + 0.5)
+        local clipLeft, clipTop = math.max(0, left), math.max(0, top)
+        local clipRight = math.min(width, left + viewport.width)
+        local clipBottom = math.min(height, top + viewport.height)
+        if clipRight > clipLeft and clipBottom > clipTop then
+            x, y = clipLeft, clipTop
+            width, height = clipRight - x, clipBottom - y
+        end
+    end
+
+    local previous = viewportBounds
+    if not previous or x ~= previous.x or y ~= previous.y or width ~= previous.width or height ~= previous.height then
+        viewportBounds = { x = x, y = y, width = width, height = height }
+        for _, item in ipairs(placed) do
+            item.group:SetPos(x, y)
+            item.group:SetSize(width, height)
+        end
+    end
+    return true
+end
+
 -- Project the tile's ground and head points each draw. Their screen distance
 -- changes with game camera zoom, so use it to size the UI model like world art.
 local function drawOne(item, player, cameraYaw, cameraPitch)
@@ -123,9 +158,8 @@ local function drawOne(item, player, cameraYaw, cameraPitch)
         return
     end
 
-    -- ScreenConvert returns screen coordinates; the plugin layer uses its own
-    -- local coordinates. Convert before positioning the model in that layer.
-    local origin = item.parent.xyGlobal
+    -- Convert screen coordinates relative to the placement viewport.
+    local origin = item.group.xyGlobal
     local x = point.x - origin.x
     local y = point.y - origin.y
     local projectedPixels = point.y - head.y
@@ -134,11 +168,11 @@ local function drawOne(item, player, cameraYaw, cameraPitch)
         return
     end
 
-    -- The foot can leave the bottom of the screen while the model is still
+    -- The foot can leave the bottom of the viewport while the model is still
     -- visible. Raw models and Locs have estimated bounds, so allow a generous
     -- horizontal margin instead of cutting wide shapes at the tile centre.
-    local width = item.parent.width
-    item.group.hidden = y < 0 or head.y - origin.y >= item.parent.height
+    local width, height = item.group.width, item.group.height
+    item.group.hidden = width <= 0 or height <= 0 or y < 0 or head.y - origin.y >= height
         or x < -width or x >= width * 2
     if item.group.hidden then return end
 
@@ -154,8 +188,6 @@ local function drawOne(item, player, cameraYaw, cameraPitch)
 
     -- Keep the viewport as large as the game view. Moving the model inside it
     -- gives it the off-centre perspective needed near the screen edges.
-    local width = item.group.width
-    local height = item.group.height
     local focalLength = height / (2 * math.tan(math.rad(placedFov) / 2))
     local halfHeight = item.height / 2
     local cosPitch = math.cos(item.cameraPitch)
@@ -195,6 +227,17 @@ end
 -- Use the game camera's direction for every model. Measuring from each tile
 -- would make still models turn and lean when the player walks away from them.
 local function drawPlaced()
+    local parent = ui.Interfaces:GetComponent(id.Component.TOPLEVEL_V2__PLUGIN_BUILD_LAYER_BOTTOM)
+    if not parent then
+        -- The host unloads the plugin layer and its children when the interface closes.
+        placement.clear()
+        return
+    end
+    if not updateViewport(parent) then
+        for _, item in ipairs(placed) do item.group.hidden = true end
+        return
+    end
+
     local player = Player.GetEntity()
     local cameraYaw = math.pi
     local cameraPitch = 0
@@ -322,6 +365,7 @@ function placement.clear()
     placed = {}
     active = nil
     drawOrder = {}
+    viewportBounds = nil
     return count
 end
 
@@ -414,19 +458,22 @@ local function placeAt(coord)
 
     -- Use the plugin bottom layer so models stay below plugin windows.
     local parent = ui.Interfaces:GetComponent(id.Component.TOPLEVEL_V2__PLUGIN_BUILD_LAYER_BOTTOM)
+    if not parent then
+        setStatus("The placement layer is unavailable.")
+        return
+    end
     local worldPos = coord:ToCoordFine(true).position
     local groundHeight, found = World.GetGroundHeight(coord.level, worldPos.x, worldPos.z)
     if found then worldPos = Vector3.new(worldPos.x, groundHeight, worldPos.z) end
     nextOrder = nextOrder + 1
     local item = {
-        parent = parent, coord = coord, kind = kind, parts = {},
+        coord = coord, kind = kind, parts = {},
         worldPos = worldPos, order = nextOrder,
     }
     item.group = ui.ModelGroup.new(parent, placedCategory)
-    -- This transparent viewport follows the game window so large models
-    -- do not get cut off by a small fixed render area.
+    -- Size the group before Loc setup adds its camera. The first draw aligns it to the game view.
     item.group:SetSize(0, 0, 1, 1)
-    item.group:SetPos(0, 0)
+    item.group.hidden = true
     item.group.clickthrough = true
     item.group:MoveToBack()
     item.model = ui.Model.new(item.group, placedCategory)
@@ -441,6 +488,7 @@ local function placeAt(coord)
     placed[#placed + 1] = item
     active = item
     drawOrder = {}
+    viewportBounds = nil
     if #placed == 1 then
         Event.Draw.Subscribe("modelview_placed", drawPlaced)
         Event.MiniMenuReady.Subscribe("modelview_remove", offerRemoval)

@@ -1,3 +1,4 @@
+-- Draws and pages the asset and animation catalogs in the viewer's side columns.
 local search = require("src/search")
 local catalogCategories = require("src/catalogCategories")
 
@@ -8,26 +9,30 @@ local locBatchSize = 100
 -- Return callbacks to refresh highlighting and replace the catalog.
 -- Replacing the catalog keeps the query without applying a matching result.
 -- acceptsLoc is optional and filters Loc IDs to shapes with a model.
+-- width is the usable column width in interface units. The rows fill its height.
 function modelSearch.create(parent, options)
     local kind, names = options.kind, options.names
     local selected, getSelected = options.select, options.getSelected
     local setStatus, acceptsLoc = options.setStatus, options.acceptsLoc
     local label, field, button = options.label, options.field, options.button
     local groups = catalogCategories[kind]
+    local width = options.width
     local includeName
-    local y = groups and 41 or 5
-    local pageX = options.caption and 112 or 74
-    label(parent, options.caption or kind, 12, y, pageX - 12, 0xF3C971FF)
-    local pageText = label(parent, "", pageX, y, 178 - pageX)
-    local input = field(parent, "", 12, y + 24, 218)
+    local y = groups and 36 or 0
+    local pageX = options.caption and 110 or 65
+    local prevX = width - 106
+    label(parent, options.caption or kind, 0, y, pageX, 0xF3C971FF)
+    local pageText = label(parent, "", pageX, y, prevX - pageX - 6)
+    pageText.alignHorizontal = ui.AlignMode.CENTRE
+    local input = field(parent, "", 0, y + 29, width - 72)
     input.emptyText = "ID or name"
 
     -- Native lists keep selected rows, which prevents selecting the same NPC
     -- or Seq again. Reuse a few clickable rows and scroll their contents.
-    local listTop = y + 62
+    local listTop = y + 67
     local panel = ui.Layer.new(parent)
-    panel:SetPos(12, listTop)
-    panel:SetSize(296, -listTop, 0, 1)
+    panel:SetPos(0, listTop)
+    panel:SetSize(width, -listTop, 0, 1)
     panel.clickthrough = false
     local background = ui.Rectangle.new(panel)
     background:SetSize(0, 0, 1, 1)
@@ -36,6 +41,8 @@ function modelSearch.create(parent, options)
     background.clickthrough = false
 
     local rowHeight = 20
+    local trackWidth = 9
+    local rowWidth = width - trackWidth - 11
     local visibleRows = 0
     local rows = {}
     local displayNames = {}
@@ -64,14 +71,15 @@ function modelSearch.create(parent, options)
     local function addRow(index)
         local row = ui.Layer.new(panel)
         row:SetPos(4, 4 + (index - 1) * rowHeight)
-        row:SetSize(276, rowHeight)
+        row:SetSize(rowWidth, rowHeight)
         row.clickthrough = false
         local shade = ui.Rectangle.new(row)
-        shade:SetSize(276, rowHeight)
+        shade:SetSize(rowWidth, rowHeight)
         shade.fill = true
         shade.rgba = 0x282521FF
         shade.clickthrough = true
-        local text = label(row, "", 5, 0, 266)
+        local text = label(row, "", 5, 0, rowWidth - 10)
+        text.maxLines = 1
         rows[index] = { root = row, shade = shade, text = text }
         row:Subscribe(ui.Hook.ONCLICK, function()
             local matchId = rows[index].id
@@ -93,8 +101,8 @@ function modelSearch.create(parent, options)
     end
 
     local track = ui.Layer.new(panel)
-    track:SetPos(283, 4)
-    track:SetSize(9, -8, 0, 1)
+    track:SetPos(width - trackWidth - 4, 4)
+    track:SetSize(trackWidth, -8, 0, 1)
     track.clickthrough = false
     local trackFill = ui.Rectangle.new(track)
     trackFill:SetSize(0, 0, 1, 1)
@@ -102,7 +110,7 @@ function modelSearch.create(parent, options)
     trackFill.rgba = 0x383127FF
     trackFill.clickthrough = true
     local thumb = ui.Rectangle.new(track)
-    thumb:SetSize(9, thumbHeight)
+    thumb:SetSize(trackWidth, thumbHeight)
     thumb.fill = true
     thumb.rgba = 0xCDA753FF
     thumb.clickthrough = false
@@ -134,7 +142,7 @@ function modelSearch.create(parent, options)
         if not track.hidden then
             local trackHeight = panel.height - 8
             thumbHeight = math.max(14, math.floor(trackHeight * visibleRows / count))
-            thumb:SetSize(9, thumbHeight)
+            thumb:SetSize(trackWidth, thumbHeight)
             thumb:SetPos(0, math.floor((offset - 1) * (trackHeight - thumbHeight) / (maxOffset - 1)))
         end
     end
@@ -254,17 +262,17 @@ function modelSearch.create(parent, options)
         end
     end
 
-    button(parent, "Search", 238, y + 24, 70, function() runSearch(true) end)
-    button(parent, "Prev", 184, y, 58, function()
+    button(parent, "Search", width - 66, y + 29, 66, function() runSearch(true) end)
+    button(parent, "Prev", prevX, y, 50, function()
         if page > 1 then page = page - 1; showPage() end
-    end, 22)
-    button(parent, "Next", 248, y, 60, function()
+    end, 24)
+    button(parent, "Next", width - 50, y, 50, function()
         if page * pageSize < #matches then page = page + 1; showPage() end
-    end, 22)
+    end, 24)
     if groups then
         local filterMenu = ui.Layer.new(parent)
         local checkHeight = 24
-        filterMenu:SetPos(12, 34)
+        filterMenu:SetPos(0, 32)
         filterMenu:SetSize(218, (#groups + 1) * checkHeight + 12)
         filterMenu.clickthrough = false
         filterMenu.hidden = true
@@ -280,7 +288,7 @@ function modelSearch.create(parent, options)
         fill.rgba = 0x1B1917FF
         fill.clickthrough = true
 
-        local filterButton = button(parent, "Filters", 12, 5, 128, function()
+        local filterButton = button(parent, "Filters", 0, 0, 128, function()
             filterMenu.hidden = not filterMenu.hidden
             if not filterMenu.hidden then filterMenu:MoveToFront() end
         end, 28)

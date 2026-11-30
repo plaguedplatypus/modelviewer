@@ -2,10 +2,22 @@
 
 ## 1.0.1
 
-- Use **Filters** on Models and Objs to hide multiple catalog groups at once. Toggle **Other** to show or hide entries outside those groups.
+### Changes
+
+- Placed models follow the game view's position and size when its viewport bounds are available.
 - **Inventory** matches model config names ending in `_INV`. **Chat Heads** matches whole `CHAT` and `CHATHEAD` tokens. Custom filters can match underscore-separated tokens at any position.
-- Browse a full-height asset list beside the animation picker, with the controls in the middle and the preview on the right.
+- Browse assets on the left and animations on the right, with a resizable model preview in the center. The preview shows the asset name and ID at the top and puts **Center**, **Fit model**, **Reset view**, and the background swatch along the bottom. Camera and rotation controls sit below the preview. Find animation details and world placement directly beneath the animation list.
+- The model preview starts with a neutral grey background. Use the swatch to choose a different colour, or **Reset background** to return to grey.
 - Use PrettyUI 1.3.0 to move and resize the model window in Classic mode, including while the game interface is locked.
+
+### Additions
+
+- Use **Filters** on Models and Objs to hide multiple catalog groups at once. Toggle **Other** to show or hide entries outside those groups.
+
+### Fixes
+
+- Fixed missing animations, model information, world placement controls, and the **Reset background** button when opening the redesigned viewer.
+- Restore tile placement on the plugin layer after the experimental render-layer placement crashed the client.
 
 ## 1.0.0
 

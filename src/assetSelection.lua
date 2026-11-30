@@ -1,3 +1,4 @@
+-- Updates the shared preview and placement when a catalog asset or animation is selected.
 local placement = require("src/placement")
 local search = require("src/search")
 
@@ -8,7 +9,7 @@ local firstLocShapes = {}
 
 local function showInfo(view, kind, assetId, clientName, asset)
     local displayName = search.displayName(kind, assetId, asset)
-    view.info.content = kind .. " " .. assetId .. (displayName and ("  " .. displayName) or "")
+    view.info.content = kind .. " " .. assetId .. (displayName and (" — " .. displayName) or "")
     view.setClientName(clientName or "")
 end
 
@@ -37,7 +38,13 @@ local seqStatus = {
 }
 
 local function showSeq(view, seqId, name)
-    view.seqInfo.content = "Seq " .. seqId .. "  " .. (name or view.names.seq[seqId] or "")
+    view.setSeqInfo("Seq " .. seqId .. "  " .. (name or view.names.seq[seqId] or ""))
+    view.baseSetHint.hidden = true
+end
+
+local function showStillNpc(view)
+    view.setSeqInfo(view.npcBaseSet or "No Seq selected")
+    view.baseSetHint.hidden = view.npcBaseSet == nil
 end
 
 -- A Seq in the catalog may be absent from this game cache. Check it before
@@ -66,7 +73,11 @@ function selection.clearSeq(view, kind)
         for _, part in ipairs(parts) do part.animID = -1 end
     end
     placement.setAnimation(kind, -1)
-    view.seqInfo.content = (kind == "npc" and view.npcBaseSet) or "No Seq selected"
+    if kind == "npc" then
+        showStillNpc(view)
+    else
+        view.setSeqInfo("No Seq selected")
+    end
 end
 
 -- The catalog lists IDs from the client, but the active cache decides whether
@@ -99,14 +110,15 @@ function selection.selectNpc(view, npcId)
     showInfo(view, "NPC", npcId, view.names.npc[npcId], npcConfig)
     local baseSet = npcConfig.bas
     -- The API identifies the base set but does not expose its member Seq IDs.
-    view.npcBaseSet = baseSet and ("Base set " .. baseSet.id .. "  " .. (baseSet.configName or "")) or nil
+    local baseName = baseSet and baseSet.configName
+    local baseSuffix = baseName and baseName ~= "" and (" — " .. baseName) or ""
+    view.npcBaseSet = baseSet and ("Base set " .. baseSet.id .. baseSuffix) or nil
     if state.seqId then
         showSeq(view, state.seqId)
     else
-        view.seqInfo.content = view.npcBaseSet or "No Seq selected"
+        showStillNpc(view)
     end
-    view.setStatus(baseSet and "Base set playback is unavailable. Choose a Seq under All animations."
-        or "NPC loaded. Choose a Seq under All animations.")
+    view.setStatus((baseSet or state.seqId) and "NPC loaded." or "NPC loaded. Choose a Seq under All animations.")
 end
 
 function selection.selectModel(view, assetId)
@@ -126,8 +138,8 @@ function selection.selectModel(view, assetId)
     placement.setAsset("models", assetId, view.model.animID, state.height)
     view.setDistance(state.assetDistance or math.max(1200, state.height * 2.5))
     showInfo(view, "Model", assetId, view.names.models[assetId])
-    view.seqInfo.content = state.assetSeqId and ("Seq " .. state.assetSeqId .. "  " .. view.names.seq[state.assetSeqId])
-        or "No Seq selected"
+    view.setSeqInfo(state.assetSeqId and ("Seq " .. state.assetSeqId .. "  " .. view.names.seq[state.assetSeqId])
+        or "No Seq selected")
     view.setStatus("Model asset selected. Use camera distance to adjust the preview.")
 end
 
@@ -155,8 +167,8 @@ function selection.selectObj(view, objId)
     placement.setAsset("obj", objId, view.model.animID, state.height)
     view.setDistance(state.objDistance or 1750)
     showInfo(view, "Obj", objId, view.names.obj[objId], obj)
-    view.seqInfo.content = state.objSeqId and ("Seq " .. state.objSeqId .. "  " .. view.names.seq[state.objSeqId])
-        or "No Seq selected"
+    view.setSeqInfo(state.objSeqId and ("Seq " .. state.objSeqId .. "  " .. view.names.seq[state.objSeqId])
+        or "No Seq selected")
     view.setStatus("Obj loaded. Use camera distance to adjust the preview.")
 end
 
@@ -225,7 +237,7 @@ local function setShape(view)
         view.model.animID = -1
         view.shapeInfo.content = locConfig.isMultiLoc and "MultiLoc: no direct shape" or "No model shapes"
         view.shapePage.content = "0 / 0"
-        view.seqInfo.content = "No model for this Loc"
+        view.setSeqInfo("No model for this Loc")
         view.setDistance(state.locDistance or 1750)
         view.setStatus("This Loc has no direct model to preview.")
         return
@@ -238,7 +250,7 @@ local function setShape(view)
         placement.setLoc(nil)
         view.model:SetModel(ui.ModelType.NONE, 0)
         view.model.animID = -1
-        view.seqInfo.content = "No model for this shape"
+        view.setSeqInfo("No model for this shape")
         view.setDistance(state.locDistance or 1750)
         view.setStatus("This shape has no model to preview.")
         return
@@ -258,7 +270,7 @@ local function setShape(view)
     if state.locSeqId then
         showSeq(view, state.locSeqId, view.locSeqNames[state.locSeqId])
     else
-        view.seqInfo.content = "No Seq selected"
+        view.setSeqInfo("No Seq selected")
     end
     view.setDistance(state.locDistance or 1750)
     view.setStatus("Loc shape loaded. Use camera distance to adjust the preview.")
