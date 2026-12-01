@@ -9,6 +9,7 @@ local locBatchSize = 100
 -- Return callbacks to refresh highlighting and replace the catalog.
 -- Replacing the catalog keeps the query without applying a matching result.
 -- acceptsLoc is optional and filters Loc IDs to shapes with a model.
+-- A catalog can supply row labels by ID separately from its searchable names.
 -- width is the usable column width in interface units. The rows fill its height.
 function modelSearch.create(parent, options)
     local kind, names = options.kind, options.names
@@ -132,7 +133,7 @@ function modelSearch.create(parent, options)
             if row.id then
                 local displayName = displayNames[row.id]
                 if displayName == nil then
-                    displayName = search.displayName(kind, row.id) or names[row.id]
+                    displayName = (names.labels and names.labels[row.id]) or search.displayName(kind, row.id) or names[row.id]
                     displayNames[row.id] = displayName
                 end
                 row.text.content = row.id .. "  " .. displayName

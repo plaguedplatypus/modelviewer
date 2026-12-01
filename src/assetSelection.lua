@@ -1,6 +1,7 @@
 -- Updates the shared preview and placement when a catalog asset or animation is selected.
 local placement = require("src/placement")
 local search = require("src/search")
+local npcAnimationSets
 
 local selection = {}
 local locConfig
@@ -44,7 +45,7 @@ end
 
 local function showStillNpc(view)
     view.setSeqInfo(view.npcBaseSet or "No Seq selected")
-    view.baseSetHint.hidden = view.npcBaseSet == nil
+    view.baseSetHint.hidden = view.npcBaseSet == nil or (view.npcSeqNames ~= nil and view.npcSeqNames.count > 0)
 end
 
 -- A Seq in the catalog may be absent from this game cache. Check it before
@@ -58,6 +59,7 @@ function selection.setSeq(view, kind, seqId)
 
     view.state[seqFields[kind]] = seqId
     view.model.animID = seqId
+    if kind == "npc" then view.state.npcSeqMode = "manual" end
     if kind == "loc" then
         for _, part in ipairs(parts) do part.animID = seqId end
     end
@@ -74,10 +76,52 @@ function selection.clearSeq(view, kind)
     end
     placement.setAnimation(kind, -1)
     if kind == "npc" then
+        view.state.npcSeqMode = "manual"
         showStillNpc(view)
     else
         view.setSeqInfo("No Seq selected")
     end
+end
+
+-- The BAS config identifies the set. Resolve its known members by client
+-- ID so a missing Seq stays out of the list and cannot autoplay.
+local movementRoles = {
+    { 0, "Walk forward" }, { 40, "Walk back" }, { 41, "Walk left" }, { 42, "Walk right" },
+    { 6, "Run" }, { 7, "Run back" }, { 8, "Run left" }, { 9, "Run right" },
+    { 2, "Crawl" }, { 3, "Crawl back" }, { 4, "Crawl left" }, { 5, "Crawl right" },
+    { 38, "Turn" }, { 39, "Turn" },
+    { 46, "Additional" }, { 47, "Additional" }, { 48, "Additional" },
+    { 49, "Additional" }, { 50, "Additional" }, { 51, "Additional" },
+}
+
+local function loadNpcSeqs(group)
+    local catalog = { count = 0, maxId = 0, source = "Default animations", labels = {} }
+    if not group then return catalog end
+    local function add(id, role)
+        if id == nil then return nil end
+        local searchRole = role:upper():gsub("%s+", "_")
+        if catalog[id] then
+            catalog[id] = catalog[id] .. " " .. searchRole
+            return id
+        end
+        local seq = config.Seq.FromID(id)
+        if not seq then return nil end
+        catalog[id] = searchRole .. " " .. (seq.configName or "")
+        catalog.labels[id] = role
+        catalog.count = catalog.count + 1
+        catalog.maxId = math.max(catalog.maxId, id)
+        return id
+    end
+    local idleId = add(group[1], "Idle")
+    for _, id in ipairs(group.idleVariants or {}) do
+        -- Pick the first available idle variant for a repeatable preview.
+        local variant = add(id, "Idle variant")
+        idleId = idleId or variant
+    end
+    for _, entry in ipairs(movementRoles) do
+        add(group[entry[1]], entry[2])
+    end
+    return catalog, idleId
 end
 
 -- The catalog lists IDs from the client, but the active cache decides whether
@@ -90,9 +134,10 @@ function selection.selectNpc(view, npcId)
     end
 
     local state = view.state
+    local changed = state.npcId ~= npcId
     -- Returning from another tab keeps the chosen framing. A different NPC
     -- starts centered with a distance estimated from its overlay height.
-    if state.npcId ~= npcId then
+    if changed then
         state.npcDistance = nil
         state.fitCentre.npc = nil
         state.pan.npc.x, state.pan.npc.y = 0, 0
@@ -101,24 +146,36 @@ function selection.selectNpc(view, npcId)
     -- The overlay height can be absent or unrelated to a particular pose.
     state.height = npcConfig.overlayHeight > 0 and npcConfig.overlayHeight or 700
 
+    local baseSet = npcConfig.bas
+    local baseName = baseSet and baseSet.configName
+    local group
+    if baseSet then
+        npcAnimationSets = npcAnimationSets or require("src/npcAnimationSets")
+        group = npcAnimationSets and npcAnimationSets[baseSet.id]
+    end
+    local catalog, idleId = loadNpcSeqs(group)
+    if changed or not state.npcSeqMode then
+        -- Unmapped NPCs can still share a manually chosen Seq for comparison.
+        -- Drop an automatic idle when leaving the NPC that selected it.
+        if group or state.npcSeqMode == "idle" then state.seqId = idleId end
+        state.npcSeqMode = idleId and "idle" or "manual"
+    end
+    view.npcSeqNames = catalog
+    local baseSuffix = baseName and baseName ~= "" and (" — " .. baseName) or ""
+    view.npcBaseSet = baseSet and ("Base set " .. baseSet.id .. baseSuffix) or nil
+
     view.model:SetModel(ui.ModelType.NPC_MODEL, npcId)
-    -- Keep the selected Seq while comparing NPCs. A different skeleton may
-    -- display that same animation differently or not move at all.
     view.model.animID = state.seqId or -1
     placement.setAsset("npc", npcId, view.model.animID, state.height)
     view.setDistance(state.npcDistance or math.max(1200, state.height * 2.5))
     showInfo(view, "NPC", npcId, view.names.npc[npcId], npcConfig)
-    local baseSet = npcConfig.bas
-    -- The API identifies the base set but does not expose its member Seq IDs.
-    local baseName = baseSet and baseSet.configName
-    local baseSuffix = baseName and baseName ~= "" and (" — " .. baseName) or ""
-    view.npcBaseSet = baseSet and ("Base set " .. baseSet.id .. baseSuffix) or nil
+    if view.setNpcSeqCatalog then view.setNpcSeqCatalog(catalog) end
     if state.seqId then
         showSeq(view, state.seqId)
     else
         showStillNpc(view)
     end
-    view.setStatus((baseSet or state.seqId) and "NPC loaded." or "NPC loaded. Choose a Seq under All animations.")
+    view.setStatus((baseSet or state.seqId) and "NPC loaded." or "NPC loaded. Choose a Seq under All Seq.")
 end
 
 function selection.selectModel(view, assetId)

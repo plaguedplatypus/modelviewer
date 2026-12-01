@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.0.2
+
+### Changes
+
+- The preview uses a dark charcoal background by default. **Reset background** restores that colour.
+- Removed experimental mesh importing and its tile placement option from the development plugin.
+- **All Seq** is the new name for **All animations**.
+
+### Additions
+
+- The **NPC** tab lists base-set animations from the BETA cache under **Default** and starts an available idle automatically. NPCs that share a base set share its list. Choose **All Seq** to try other Seqs or **Clear animation** for a still pose.
+- Open **Emotes** on **NPC** or **Models** to search player emotes by name and preview available body animations on compatible models, including emotes you have yet to unlock.
+
+### Fixes
+
+- The preview draws the chosen background colour directly, so it matches the **Background** swatch when you pick or reset a colour.
+
 ## 1.0.1
 
 ### Changes

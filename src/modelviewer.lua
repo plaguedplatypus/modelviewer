@@ -3,6 +3,7 @@ local search = require("src/search")
 local modelSearch = require("src/modelSearch")
 local placement = require("src/placement")
 local selection = require("src/assetSelection")
+local playerEmotes = require("src/playerEmotes")
 
 local viewer = {}
 local window
@@ -18,7 +19,7 @@ local status
 local distanceField
 local yawField
 local pitchField
-local defaultBackground = 0x6C6A60
+local defaultBackground = 0x12110F
 local assetWidth = 258
 local sidebarWidth = 280
 local accentColour = 0xF3C971FF
@@ -229,13 +230,9 @@ local function applyCamera()
     -- A near plane of 1 spreads depth precision too thin at normal zoom.
     -- Armour and clothing surfaces can then fight over which one is in front.
     camera:SetClipPlanes(math.max(1, state.distance * 0.05), math.max(state.distance * 10, centre * 10))
-    local colour = state.background
-    camera.clearColour = Vector4.new(
-        math.floor(colour / 65536) / 255,
-        math.floor(colour / 256) % 256 / 255,
-        colour % 256 / 255,
-        1
-    )
+    -- Like the placement overlay, let the UI behind the model group show through.
+    -- The UI draws the selected colour directly, outside the camera's colour grading.
+    camera.clearColour = Vector4.new(0, 0, 0, 0)
     camera.useLookAt = true
 
     local previous = cameraId
@@ -271,18 +268,21 @@ local assetFields = { NPC = "npcId", Model = "assetId", Loc = "locId", Obj = "ob
 local seqFields = { NPC = "seqId", Model = "assetSeqId", Loc = "locSeqId", Obj = "objSeqId" }
 local function makeSearchPanels(panels, kind, names, selected, seqSelected)
     local assetSearch, animations = panels.assets, panels.animations
-    local isLoc = kind == "Loc"
-    local seqTop = isLoc and 34 or 0
-    local function makeSeqLayer(hidden)
+    local isLoc, isNpc = kind == "Loc", kind == "NPC"
+    local hasConfigured = isLoc or isNpc
+    local hasEmotes = isNpc or kind == "Model"
+    local hasModes = hasConfigured or hasEmotes
+    local seqTop = hasModes and 34 or 0
+    local function makeSeqLayer()
         local layer = ui.Layer.new(animations)
         layer:SetPos(0, seqTop)
         layer:SetSize(0, -seqTop, 1, 1)
-        layer.hidden = hidden
+        layer.hidden = hasModes
         return layer
     end
 
     local function createSearch(layer, options, selectedField)
-        options.getSelected = function() return state[selectedField] end
+        options.getSelected = options.getSelected or function() return state[selectedField] end
         options.setStatus = function(message)
             if not assetSearch.hidden and not layer.hidden then setStatus(message) end
         end
@@ -300,47 +300,105 @@ local function makeSearchPanels(panels, kind, names, selected, seqSelected)
         acceptsLoc = isLoc and selection.findLocShape or nil,
     }, assetFields[kind])
 
-    local seqSearch = makeSeqLayer(isLoc)
+    local seqField = seqFields[kind]
+    local seqSearch = makeSeqLayer()
+    local allLabel = isLoc and "All" or "All Seq"
     local refreshAll = createSearch(seqSearch, {
         kind = "Seq", names = seqNames, select = seqSelected,
         width = sidebarWidth,
-        caption = not isLoc and "All animations" or nil,
-    }, seqFields[kind])
-    if not isLoc then return refreshAll end
+        caption = not hasModes and allLabel or nil,
+    }, seqField)
+    if not hasModes then return refreshAll end
 
-    local configuredSearch = makeSeqLayer(false)
-    local refreshConfigured, setCatalog = createSearch(configuredSearch, {
-        kind = "Seq", names = { count = 0, maxId = 0, source = "Configured animations" },
-        width = sidebarWidth,
-        select = seqSelected,
-    }, seqFields[kind])
-    view.setLocSeqCatalog = setCatalog
-    if view.locSeqNames then view.setLocSeqCatalog(view.locSeqNames) end
-
-    local configuredX, allX = 0, 110
+    local modes = {}
     local modeLine = rectangle(animations, accentColour, true)
-    modeLine:SetPos(configuredX, 28)
-    modeLine:SetSize(104, 2)
-    local function showConfigured(configured)
-        configuredSearch.hidden = not configured
-        seqSearch.hidden = configured
-        modeLine:SetPos(configured and configuredX or allX, 28)
-        if configured then
-            refreshConfigured()
-            if not view.locSeqNames then
-                setStatus("Select a Loc to see its configured animations.")
-            elseif view.locSeqNames.count == 0 then
-                setStatus("This Loc has no configured animations. Choose All to try a Seq.")
-            end
-        else
-            refreshAll()
-        end
+    local modeWidth = isNpc and 89 or 104
+    local function showMode(active)
+        for _, mode in ipairs(modes) do mode.layer.hidden = mode ~= active end
+        modeLine:SetPos(active.x, 28)
+        modeLine:SetSize(modeWidth, 2)
     end
-    button(animations, "Configured", configuredX, 0, 104, function() showConfigured(true) end, 26)
-    button(animations, "All", allX, 0, 104, function() showConfigured(false) end, 26)
+
+    local modeChosen = false
+    local function addMode(caption, layer, refresh, onShow)
+        local x = #modes * (modeWidth + 6)
+        local mode = { layer = layer, x = x, refresh = refresh }
+        modes[#modes + 1] = mode
+        button(animations, caption, x, 0, modeWidth, function()
+            modeChosen = true
+            showMode(mode)
+            refresh()
+            if onShow then onShow() end
+        end, 26)
+        return mode
+    end
+
+    local configuredMode
+    local setConfiguredCatalog
+    local catalogField = isNpc and "npcSeqNames" or "locSeqNames"
+    if hasConfigured then
+        local configuredLabel = isNpc and "Default" or "Configured"
+        local animationDescription = configuredLabel:lower() .. " animations"
+        local configuredSearch = makeSeqLayer()
+        local refreshConfigured, setCatalog = createSearch(configuredSearch, {
+            kind = "Seq", names = { count = 0, maxId = 0, source = configuredLabel .. " animations" },
+            width = sidebarWidth, select = seqSelected,
+        }, seqField)
+        setConfiguredCatalog = setCatalog
+        configuredMode = addMode(configuredLabel, configuredSearch, refreshConfigured, function()
+            local catalog = view[catalogField]
+            if not catalog then
+                local article = isNpc and "an " or "a "
+                setStatus("Select " .. article .. kind .. " to see its " .. animationDescription .. ".")
+            elseif catalog.count == 0 then
+                setStatus("No " .. animationDescription .. " for this " .. kind .. ". Choose " .. allLabel .. " to try a Seq.")
+            end
+        end)
+    end
+
+    if hasEmotes then
+        local emoteSearch = makeSeqLayer()
+        local seqByEmote, emoteBySeq, selectedEmote
+        local refreshEmotes, setEmoteCatalog = createSearch(emoteSearch, {
+            kind = "Emote", names = { count = 0, maxId = 0, source = "Player emotes" },
+            width = sidebarWidth,
+            getSelected = function()
+                local seqId = state[seqField]
+                if not seqId or not emoteBySeq then return nil end
+                if seqByEmote[selectedEmote] == seqId then return selectedEmote end
+                return emoteBySeq[seqId]
+            end,
+            select = function(emoteId)
+                local seqId = seqByEmote[emoteId]
+                if seqId then
+                    selectedEmote = emoteId
+                    seqSelected(seqId)
+                else
+                    setStatus("No body animation is available for this emote.")
+                end
+            end,
+        }, seqField)
+        addMode("Emotes", emoteSearch, refreshEmotes, function()
+            if seqByEmote then return end
+            local catalog
+            catalog, seqByEmote, emoteBySeq = playerEmotes.load()
+            setEmoteCatalog(catalog)
+        end)
+    end
+
+    local allMode = addMode(allLabel, seqSearch, refreshAll)
+    showMode(isLoc and configuredMode or allMode)
+    if hasConfigured then
+        local setCatalogField = isNpc and "setNpcSeqCatalog" or "setLocSeqCatalog"
+        view[setCatalogField] = function(catalog)
+            -- Prefer the BAS list when one is available, until the user picks a mode.
+            if isNpc and not modeChosen then showMode(catalog.count > 0 and configuredMode or allMode) end
+            setConfiguredCatalog(catalog)
+        end
+        if view[catalogField] then view[setCatalogField](view[catalogField]) end
+    end
     return function()
-        refreshAll()
-        refreshConfigured()
+        for _, mode in ipairs(modes) do mode.refresh() end
     end
 end
 
@@ -388,6 +446,9 @@ function viewer.openWindow()
     placement.cancel()
     window = nil
     selection.reset()
+    view.npcBaseSet = nil
+    view.npcSeqNames = nil
+    view.setNpcSeqCatalog = nil
     view.locSeqNames = nil
     view.setLocSeqCatalog = nil
 
@@ -495,7 +556,7 @@ function viewer.openWindow()
     seqInfo:SetHeight(32)
     seqInfo.maxLines = 2
     view.setSeqInfo = wrappedTextSetter(seqInfo)
-    local baseSetHint = label(modelInfo, "Base set playback is unavailable.\nChoose a Seq under All animations.",
+    local baseSetHint = label(modelInfo, "No default animations for this set.\nTry a Seq under All Seq.",
         0, 58, sidebarWidth, mutedColour)
     baseSetHint:SetHeight(35)
     baseSetHint.maxLines = 2
@@ -752,7 +813,6 @@ function viewer.openWindow()
         if state.background == rgb then return end
         state.background = rgb
         background.rgba = rgb * 256 + 255
-        applyCamera()
     end
     local backgroundPicker = prettyui.ColourPicker.new(backgroundControls, {
         x = 92, y = 2, buttonSize = 26,
@@ -792,6 +852,10 @@ function viewer.openWindow()
     tabLine:SetSize(tabWidth, 2)
     local tabPos = { npc = 0, models = 66, loc = 132, obj = 198 }
     local shownTab
+    local function selectNpc(npcId)
+        selection.selectNpc(view, npcId)
+        if seqRefresh.npc then seqRefresh.npc() end
+    end
     local function selectLoc(locId)
         -- A Loc search can finish after the user switches to another asset tab.
         if state.tab ~= "loc" then return end
@@ -870,11 +934,10 @@ function viewer.openWindow()
             end
         elseif not previous or previous ~= "npc" then
             if not seqRefresh.npc then
-                seqRefresh.npc = makeSearchPanels(tabs.npc, "NPC", npcNames,
-                    function(npcId) selection.selectNpc(view, npcId) end,
+                seqRefresh.npc = makeSearchPanels(tabs.npc, "NPC", npcNames, selectNpc,
                     function(seqId) selection.setSeq(view, "npc", seqId) end)
             end
-            selection.selectNpc(view, state.npcId)
+            selectNpc(state.npcId)
         end
     end
 
