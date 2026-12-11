@@ -4,6 +4,7 @@
 
 ### Changes
 
+- The README is now a short guide to opening and using Model Viewer, Font Viewer, and Audio Browser.
 - The RS Toolkit ribbon button now shows a bronze smithing hammer and steel chisel emblem.
 - The **Objs** tab now shows **Obj information** above **World placement**. Select an item to see its ID, config name, membership, tradeability, stacking, and base coin value on separate rows. The panel also shows an estimated general-store sell value and the four-hour Grand Exchange buy limit when available. Click the **Obj ID** or **Config name** field and press Ctrl+A, then Ctrl+C to copy it.
 - Audio Browser and its Settings dialog now use the same movable stone frames as Model Viewer and Font Viewer.
