@@ -24,8 +24,6 @@ On **NPC** and **Models**, choose **Emotes** to preview available player emote a
 
 The client API exposes the base set's name and ID. Model Viewer gets the member Seqs from a catalog generated from the RuneScape config cache. NPCs that share a BAS share its default list. The viewer checks each Seq ID against the active cache and skips missing animations. If a set supplies idle variants, the preview uses the first available one when the set has no available fixed idle.
 
-To regenerate the catalog after a game update, run `python tools/exportNpcAnimationSets.py` from the plugin folder. The script uses the config cache in the default BETA plugin layout. If the live client has the update first, run `python tools/exportNpcAnimationSets.py --cache "C:\ProgramData\Jagex\RuneScape\js5-2.jcache"` with the live client's cache path. The default output is `src/model/catalog/npcAnimationSets.lua`. Use `--output` to write to another file. Reload the plugin to load the regenerated catalog.
-
 On the **Models** tab, select a raw model from the left list and use **All Seq** to find and apply a Seq to it. **Clear animation** returns the model to its still pose. A raw model can be a chat head, body part, effect, or other single asset rather than a complete NPC. The API does not expose a model config lookup, so a listed asset may still appear blank if it is missing from the active cache.
 
 On the **Locs** tab, search for scenery by Loc ID or config name. Results omit Locs with no direct model in any supported shape, such as invisible Locs and MultiLoc selectors without their own models. The list fills as the client checks Locs; a broad search may take a moment to finish. Select a Loc to preview its first shape with a model and play its default animation if it has one. Use the shape **Prev** and **Next** buttons below the list to see its other forms. Choose **Configured** to see the selected Loc's animations, or **All** to try a Seq from the full catalog. **Clear animation** stops playback while that Loc stays selected.
@@ -37,8 +35,6 @@ On the **Objs** tab, search for an item by Obj ID or config name. Select it to s
 An Obj is an item definition, separate from a raw model asset; this preview shows its item model rather than its inventory icon. Use camera distance if an unusually small or large item needs a closer view.
 
 On **Models** and **Objs**, open **Filters** and uncheck any groups you want to hide from name and exact-ID searches. An unchecked group hides its entries even if they also match a checked group. **Other** controls entries outside the named groups. All filters start checked. Search and placement status appears below the preview.
-
-To define a filter in `src/model/catalog/catalogCategories.lua`, use literal config-name fragments. `prefixes = { "REWARD_" }` matches the start, `suffixes = { "_INV" }` matches the end, and `contains = { "_REWARD_" }` matches a fragment between underscores. `tokens = { "REWARD" }` matches a whole underscore-separated part at any position. A group matches when any of its rules match.
 
 Asset rows show the in-game name when available and use the client name as a fallback. The selected asset's client name appears in the header above the preview. Searches still match IDs or client names.
 
@@ -88,33 +84,3 @@ Use the gear button to set whether switching tabs or closing the browser stops a
 Audio Browser saves settings and favorites under `rsAudioPreferences` in the same format as standalone RS audio. The RuneScape client isolates records by plugin identity. A suite installed under a different identity starts with defaults and empty Favorites. Reapply your settings and add your favorites in RS Toolkit in that case. [Jagex PersistentDB documentation](https://developer.runescape.com/rs/core/persistentdb.html)
 
 Closing the browser leaves playback running when **Stop playback when closing browser** is off. Logging out and unloading the plugin always stop its previews.
-
-## Source and packaging
-
-- `main.lua` registers the tools and coordinates the ribbon, native input, game state, and shutdown.
-- `src/model/` owns asset selection, search and animation panels, catalog data, preview framing, and world placement. `src/fonts/fontViewer.lua` owns font browsing and the sample preview. Both use `src/search.lua` to load and search sparse client name tables.
-- `src/audio/` keeps the sound catalog, playback, settings, and browser interface together. Playback and selection have independent state.
-- `src/ui/` owns the ribbon, colour picker, and shared native controls, windows, dialogs, scroll views, tooltips, and drag capture.
-
-Resource Tracker is the upstream source for `src/ui/components/attachment.lua`, `controls.lua`, `dragCapture.lua`, `modal.lua`, `scrollView.lua`, and `compactTooltip.lua`. The bundled snapshot follows Resource Tracker commit `24174df`. The toolkit extends these modules for owned dialogs, simultaneous-window drag cleanup, and Audio Browser scrolling. Its `window.lua` and `rowScroll.lua` adapt the shared components to the toolkit's view lifecycles. The upstream GPL-3.0 license is in `licenses/ResourceTracker-GPL-3.0.txt`. [Resource Tracker source](https://github.com/plaguedplatypus/ResourceTracker)
-
-For a local install archive, place `main.lua`, `plugin.json`, `LICENSE`, `README.md`, `src/`, `resources/`, and `licenses/` at the ZIP root. Include `resources/ribbon.png` and the generated Lua catalogs. The client supplies initials when custom ribbon artwork is unavailable. Keep Git data and `tools/` out of the archive. [Jagex plugin structure](https://developer.runescape.com/rs/structure.html)
-
-From the plugin folder, run:
-
-```powershell
-python -m zipfile -c ../rs-toolkit.zip main.lua plugin.json LICENSE README.md src resources licenses
-```
-
-The development manifest uses the working name **RS Toolkit**, Model Viewer's version `1.0.2`, and its existing contact address. Confirm the final name, contact, version, and whether to reuse an existing Mod.io listing before publishing.
-
-Model Viewer includes the MIT notice in `LICENSE`. The standalone Audio Browser folder supplies no license notice. Confirm the Audio Browser license and include any required notices before distributing the suite. Review the merged source before submission. [Jagex plugin guidelines](https://developer.runescape.com/rs/submission/guidelines.html)
-
-## In-client verification
-
-- Open all three tools in Classic and Modern mode, switch the Plugin Hub between pages, and reopen each tool. Check for state retention and duplicate launchers.
-- Move each window, resize Model Viewer, and drag scrollbar thumbs outside each window. Release over another tool and repeat while changing client focus. Check that game input returns and the wheel scrolls only the list under the pointer.
-- Open the colour editors and audio settings while the other tools are open. Check that the dialog blocks its owner, leaves the other tools usable, and closes with its owner. Check tooltip dismissal on tab switch, close, and interface reload.
-- Search NPCs, Locs, Objs, Models, and Seqs. Check configured animations and emotes, camera and colour controls, model placement and removal, placed shadows, and cleanup on logout or reload.
-- Search for fonts by name and ID, change the sample and both colours, and reset the colours. Check wrapping and window reopen.
-- With Auto-play off, select another result during playback. Check that the copied API reference follows the selection and the preview panel follows the sound. Exercise playback controls, double-click, pagination, Favorites, Stop on tab change, and Stop on close in both settings. Reload to check saved preferences, then log out during playback and check that the preview stops.
