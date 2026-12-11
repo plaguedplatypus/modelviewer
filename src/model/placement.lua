@@ -1,5 +1,6 @@
 -- A placed model is a UI preview lined up with a game tile each draw.
 -- It is not part of the scene, so players and scenery cannot occlude it.
+local footprintShadow = require("src/model/footprintShadow")
 local placement = {}
 
 -- Use the same field of view when working out the model's screen position.
@@ -67,6 +68,7 @@ function placement.setRotation(kind, angle)
     local item = active
     if not item or item.kind ~= kind then return end
     item.pitch = angle.pitch
+    item.yaw = math.rad(angle.yaw)
     item.rotation = angle.transform
     applyTransform(item)
 end
@@ -226,7 +228,7 @@ end
 
 -- Use the game camera's direction for every model. Measuring from each tile
 -- would make still models turn and lean when the player walks away from them.
-local function drawPlaced()
+local function drawPlaced(drawEvent)
     local parent = ui.Interfaces:GetComponent(id.Component.TOPLEVEL_V2__PLUGIN_BUILD_LAYER_BOTTOM)
     if not parent then
         -- The host unloads the plugin layer and its children when the interface closes.
@@ -234,7 +236,10 @@ local function drawPlaced()
         return
     end
     if not updateViewport(parent) then
-        for _, item in ipairs(placed) do item.group.hidden = true end
+        for _, item in ipairs(placed) do
+            item.group.hidden = true
+            item.shadow = nil
+        end
         return
     end
 
@@ -255,6 +260,13 @@ local function drawPlaced()
     end
     for _, item in ipairs(placed) do
         drawOne(item, player, cameraYaw, cameraPitch)
+        -- Placement also aligns the UI once from the menu callback. Only the
+        -- draw event submits world geometry.
+        if item.group.hidden then
+            item.shadow = nil
+        elseif drawEvent then
+            item.shadow = footprintShadow.draw(item.coord, item.worldPos, item.yaw, item.footprint, item.shadow)
+        end
     end
 
     if not cameraAvailable or not player then return end
@@ -380,7 +392,8 @@ end
 
 -- The active placement follows the matching preview tab. Older ones retain
 -- their chosen assets, even when another model is selected for placement.
-function placement.setAsset(kind, id, animId, height)
+-- NPC callers pass their config so the shadow uses the selected NPC's size.
+function placement.setAsset(kind, id, animId, height, npc)
     local item = active
     if not item or item.kind ~= kind then return end
     local modelType = ui.ModelType.NPC_MODEL
@@ -391,6 +404,8 @@ function placement.setAsset(kind, id, animId, height)
     end
     item.model:SetModel(modelType, id)
     item.model.animID = animId or -1
+    item.footprint = footprintShadow.estimate(npc)
+    item.shadow = nil
     item.height = height
     item.distance = math.max(1200, height * 2.5)
     applyCamera(item)
@@ -408,6 +423,8 @@ function placement.setLoc(ids, loc, animId)
     for _, part in ipairs(item.parts) do part:Destroy() end
     item.parts = {}
     item.loc = loc
+    item.footprint = footprintShadow.estimate(nil, loc)
+    item.shadow = nil
     item.height = 700
     item.distance = 1750
     item.model:SetModel(ui.ModelType.MODEL, ids[1])
@@ -469,6 +486,7 @@ local function placeAt(coord)
     local item = {
         coord = coord, kind = kind, parts = {},
         worldPos = worldPos, order = nextOrder,
+        footprint = footprintShadow.estimate(npc, loc),
     }
     item.group = ui.ModelGroup.new(parent, placedCategory)
     -- Size the group before Loc setup adds its camera. The first draw aligns it to the game view.
@@ -484,6 +502,7 @@ local function placeAt(coord)
     item.distance = math.max(1200, item.height * 2.5)
     local angle = state.rotation[kind]
     item.pitch = angle.pitch
+    item.yaw = math.rad(angle.yaw)
     item.rotation = angle.transform
     placed[#placed + 1] = item
     active = item
@@ -501,7 +520,7 @@ local function placeAt(coord)
         item.model.animID = state.assetSeqId or -1
     elseif kind == "obj" then
         item.model:SetModel(ui.ModelType.OBJECT, state.objId)
-        item.model.animID = state.objSeqId or -1
+        item.model.animID = -1
     else
         item.model:SetModel(ui.ModelType.NPC_MODEL, state.npcId)
         item.model.animID = state.seqId or -1

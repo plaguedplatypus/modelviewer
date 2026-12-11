@@ -1,6 +1,8 @@
 -- Draws and pages the asset and animation catalogs in the viewer's side columns.
+local modelCatalog = require("src/model/catalog/modelCatalog")
 local search = require("src/search")
-local catalogCategories = require("src/catalogCategories")
+local catalogCategories = require("src/model/catalog/catalogCategories")
+local rowScroll = require("src/ui/components/rowScroll")
 
 local modelSearch = {}
 local catalogBatchSize = 3000
@@ -11,7 +13,7 @@ local locBatchSize = 100
 -- acceptsLoc is optional and filters Loc IDs to shapes with a model.
 -- A catalog can supply row labels by ID separately from its searchable names.
 -- width is the usable column width in interface units. The rows fill its height.
-function modelSearch.create(parent, options)
+function modelSearch.create(parent, options, window)
     local kind, names = options.kind, options.names
     local selected, getSelected = options.select, options.getSelected
     local setStatus, acceptsLoc = options.setStatus, options.acceptsLoc
@@ -42,8 +44,7 @@ function modelSearch.create(parent, options)
     background.clickthrough = false
 
     local rowHeight = 20
-    local trackWidth = 9
-    local rowWidth = width - trackWidth - 11
+    local rowWidth = width - rowScroll.barWidth - 3 * rowScroll.inset
     local visibleRows = 0
     local rows = {}
     local displayNames = {}
@@ -53,25 +54,13 @@ function modelSearch.create(parent, options)
     -- Paging avoids creating a UI component for every entry in a large catalog.
     local pageSize = 500
     local first, last = 1, 0
-    local offset = 1
-    local thumbHeight = 16
     local renderRows
-
-    local function scrollBy(delta)
-        local count = last - first + 1
-        local maxOffset = math.max(1, count - visibleRows + 1)
-        offset = math.max(1, math.min(maxOffset, offset + delta * 3))
-        renderRows()
-        return false
-    end
-
-    background:Subscribe(ui.Hook.ONSCROLLWHEEL, function(_, delta)
-        return scrollBy(delta)
-    end)
+    local scroll = rowScroll.create(panel, window, rowHeight, function() renderRows() end)
+    scroll.view:BindWheel(background)
 
     local function addRow(index)
-        local row = ui.Layer.new(panel)
-        row:SetPos(4, 4 + (index - 1) * rowHeight)
+        local row = ui.Layer.new(scroll.view.content)
+        row:SetPos(0, (index - 1) * rowHeight)
         row:SetSize(rowWidth, rowHeight)
         row.clickthrough = false
         local shade = ui.Rectangle.new(row)
@@ -90,9 +79,7 @@ function modelSearch.create(parent, options)
             end
             return false
         end)
-        row:Subscribe(ui.Hook.ONSCROLLWHEEL, function(_, delta)
-            return scrollBy(delta)
-        end)
+        scroll.view:BindWheel(row)
         row:Subscribe(ui.Hook.ONMOUSEOVER, function()
             shade.rgba = rows[index].isSelected and 0x806538FF or 0x494039FF
         end)
@@ -101,30 +88,13 @@ function modelSearch.create(parent, options)
         end)
     end
 
-    local track = ui.Layer.new(panel)
-    track:SetPos(width - trackWidth - 4, 4)
-    track:SetSize(trackWidth, -8, 0, 1)
-    track.clickthrough = false
-    local trackFill = ui.Rectangle.new(track)
-    trackFill:SetSize(0, 0, 1, 1)
-    trackFill.fill = true
-    trackFill.rgba = 0x383127FF
-    trackFill.clickthrough = true
-    local thumb = ui.Rectangle.new(track)
-    thumb:SetSize(trackWidth, thumbHeight)
-    thumb.fill = true
-    thumb.rgba = 0xCDA753FF
-    thumb.clickthrough = false
-
     -- Refill the visible rows as the page scrolls. Reusing row components also
     -- avoids the native List selection state that blocked repeated clicks.
     renderRows = function()
-        local count = last - first + 1
-        local maxOffset = math.max(1, count - visibleRows + 1)
-        offset = math.min(offset, maxOffset)
+        local offset = scroll.getOffset()
         local selectedId = getSelected()
         for index, row in ipairs(rows) do
-            local resultIndex = first + offset + index - 2
+            local resultIndex = first + offset + index - 1
             row.id = index <= visibleRows and resultIndex <= last and matches[resultIndex] or nil
             row.root.hidden = row.id == nil
             row.isSelected = row.id ~= nil and row.id == selectedId
@@ -133,59 +103,20 @@ function modelSearch.create(parent, options)
             if row.id then
                 local displayName = displayNames[row.id]
                 if displayName == nil then
-                    displayName = (names.labels and names.labels[row.id]) or search.displayName(kind, row.id) or names[row.id]
+                    displayName = (names.labels and names.labels[row.id]) or modelCatalog.displayName(kind, row.id) or names[row.id]
                     displayNames[row.id] = displayName
                 end
                 row.text.content = row.id .. "  " .. displayName
             end
         end
-        track.hidden = visibleRows == 0 or count <= visibleRows
-        if not track.hidden then
-            local trackHeight = panel.height - 8
-            thumbHeight = math.max(14, math.floor(trackHeight * visibleRows / count))
-            thumb:SetSize(trackWidth, thumbHeight)
-            thumb:SetPos(0, math.floor((offset - 1) * (trackHeight - thumbHeight) / (maxOffset - 1)))
-        end
     end
 
     local function resizeRows()
-        visibleRows = math.max(0, math.floor((panel.height - 8) / rowHeight))
+        visibleRows = scroll.resize()
         for index = #rows + 1, visibleRows do addRow(index) end
+        scroll.setRange(last - first + 1, visibleRows, true)
         renderRows()
     end
-
-    -- The scrollbar covers the current page; Prev and Next reach other pages.
-    local function jumpTo(yPos)
-        local count = last - first + 1
-        local maxOffset = math.max(1, count - visibleRows + 1)
-        if maxOffset > 1 then
-            local travel = panel.height - 8 - thumbHeight
-            if travel <= 0 then return false end
-            local ratio = math.max(0, math.min(1, (yPos - thumbHeight / 2) / travel))
-            offset = 1 + math.floor(ratio * (maxOffset - 1) + 0.5)
-            renderRows()
-        end
-        return false
-    end
-
-    track:Subscribe(ui.Hook.ONCLICK, function(_, _, clickY)
-        return jumpTo(clickY)
-    end)
-    track:Subscribe(ui.Hook.ONHOLD, function(_, _, holdY)
-        return jumpTo(holdY)
-    end)
-    track:Subscribe(ui.Hook.ONSCROLLWHEEL, function(_, delta)
-        return scrollBy(delta)
-    end)
-    thumb:Subscribe(ui.Hook.ONCLICK, function(_, _, clickY)
-        return jumpTo(thumb.y + clickY)
-    end)
-    thumb:Subscribe(ui.Hook.ONHOLD, function(_, _, holdY)
-        return jumpTo(thumb.y + holdY)
-    end)
-    thumb:Subscribe(ui.Hook.ONSCROLLWHEEL, function(_, delta)
-        return scrollBy(delta)
-    end)
 
     local border = ui.Rectangle.new(panel)
     border:SetSize(0, 0, 1, 1)
@@ -199,7 +130,8 @@ function modelSearch.create(parent, options)
         pageText.content = page .. " / " .. (filtering and "..." or pageCount)
         first = (page - 1) * pageSize + 1
         last = math.min(first + pageSize - 1, #matches)
-        if not keepScroll then offset = 1 end
+        -- The scrollbar covers the current page; Prev and Next reach other pages.
+        scroll.setRange(last - first + 1, visibleRows, keepScroll)
         renderRows()
         if quiet then return end
         local source = (names.source or "Client catalog") .. ": " .. names.count .. ". "
@@ -314,7 +246,7 @@ function modelSearch.create(parent, options)
                 target[#target + 1] = group
             end
             local showOther = checks[#checks].value
-            includeName = search.catalogFilter(hiddenGroups, not showOther and checkedGroups or nil)
+            includeName = modelCatalog.catalogFilter(hiddenGroups, not showOther and checkedGroups or nil)
             local unchecked = #hiddenGroups + (showOther and 0 or 1)
             filterButton.label = unchecked == 0 and "Filters" or ("Filters (" .. unchecked .. " off)")
             runSearch()
@@ -324,11 +256,12 @@ function modelSearch.create(parent, options)
     resizeRows()
     panel:Subscribe(ui.Hook.ONRESIZE, resizeRows)
     runSearch(true)
-    return renderRows, function(catalog)
+    local function setCatalog(catalog)
         names = catalog
         displayNames = {}
         runSearch(false, true)
     end
+    return renderRows, setCatalog
 end
 
 return modelSearch

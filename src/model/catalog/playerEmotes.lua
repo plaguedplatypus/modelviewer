@@ -58,12 +58,13 @@ local fallbackSeqs = {
     [1291] = 30358, [1292] = 30360, [42642] = 32468,
 }
 
-function playerEmotes.load()
+-- Key rows by the playable Seq and label them with the in-game emote names.
+-- The config name remains searchable and is shown in Model information.
+function playerEmotes.load(seqNames)
     local catalog = { count = 0, maxId = 0, source = "Player emotes", labels = {} }
-    local seqByEmote, emoteBySeq = {}, {}
     local emoteConfigs = config.Enum.EMOTES2_STRUCTS
     local nameParam = config.Param.EMOTES2_NAME
-    if not emoteConfigs or not nameParam then return catalog, seqByEmote, emoteBySeq end
+    if not emoteConfigs or not nameParam then return catalog end
 
     local seqParams = {}
     for _, name in ipairs({ "EMOTES2_PLAYER_ANIM", "EMOTES2_SEQ", "MTXMGT_PREVIEW_ANIM" }) do
@@ -71,12 +72,12 @@ function playerEmotes.load()
         if param then seqParams[#seqParams + 1] = param end
     end
 
+    local seen = {}
     local function add(emote)
-        local name = emote and emote:GetParamValue(nameParam)
+        if not emote or seen[emote.id] then return end
+        seen[emote.id] = true
+        local name = emote:GetParamValue(nameParam)
         if type(name) ~= "string" or name == "" then return end
-
-        local emoteId = emote.id
-        if catalog[emoteId] then return end
 
         local seq
         -- Use a body animation from the definition when one is available.
@@ -85,23 +86,27 @@ function playerEmotes.load()
             if type(seqId) == "number" and seqId >= 0 then seq = config.Seq.FromID(seqId) end
             if seq then break end
         end
-        if not seq and fallbackSeqs[emoteId] then seq = config.Seq.FromID(fallbackSeqs[emoteId]) end
+        if not seq and fallbackSeqs[emote.id] then seq = config.Seq.FromID(fallbackSeqs[emote.id]) end
+        if not seq then return end
 
-        catalog[emoteId] = name:upper():gsub("%s+", "_")
-        catalog.labels[emoteId] = name
-        catalog.count = catalog.count + 1
-        catalog.maxId = math.max(catalog.maxId, emoteId)
-        if seq then
-            seqByEmote[emoteId] = seq.id
-            emoteBySeq[seq.id] = emoteBySeq[seq.id] or emoteId
-            catalog[emoteId] = catalog[emoteId] .. " " .. (seq.configName or "")
+        local seqId = seq.id
+        if not catalog[seqId] then
+            local seqName = seqNames[seqId] or seq.configName
+            if not seqName or seqName == "" then seqName = "Unnamed Seq" end
+            catalog[seqId] = seqName:upper():gsub("%s+", "_")
+            catalog.labels[seqId] = name
+            catalog.count = catalog.count + 1
+            catalog.maxId = math.max(catalog.maxId, seqId)
+        elseif catalog.labels[seqId] ~= name then
+            catalog.labels[seqId] = catalog.labels[seqId] .. " / " .. name
         end
+        catalog[seqId] = catalog[seqId] .. " " .. name:upper():gsub("%s+", "_")
     end
 
     for _, entry in ipairs(emoteConfigs.values) do add(entry[2]) end
     -- The Bow action can use Curtsy, which has its own definition.
     add(config.Struct.EMOTES2_CURTSY)
-    return catalog, seqByEmote, emoteBySeq
+    return catalog
 end
 
 return playerEmotes

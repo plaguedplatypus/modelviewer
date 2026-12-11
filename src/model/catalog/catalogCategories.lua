@@ -1,4 +1,9 @@
 -- A group matches any of its literal prefixes, suffixes, substrings, or underscore-separated tokens.
+local houseFurniture = {
+    label = "Player-owned house",
+    prefixes = { "CONSTRUCTION_HOUSE_FURNITURE_" },
+}
+
 return {
     Model = {
         {
@@ -58,10 +63,6 @@ return {
             prefixes = { "QUEST_" },
         },
     },
-    Obj = {
-        {
-            label = "Player-owned house",
-            prefixes = { "CONSTRUCTION_HOUSE_FURNITURE_" },
-        },
-    },
+    Obj = { houseFurniture },
+    houseFurniture = houseFurniture,
 }

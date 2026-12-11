@@ -1,11 +1,8 @@
 {
-  "name": "Model Viewer",
+  "name": "RS Toolkit",
   "version": "1.0.2",
   "contactEmailAddress": "direplatypus@outlook.com",
   "hasRibbonIcon": true,
   "hasSettingsIcon": false,
-  "requiredPermissions": [],
-  "requiredDependencies": {
-    "prettyui": 6398181
-  }
+  "requiredPermissions": []
 }

@@ -1,6 +1,6 @@
 -- Updates the shared preview and placement when a catalog asset or animation is selected.
-local placement = require("src/placement")
-local search = require("src/search")
+local placement = require("src/model/placement")
+local modelCatalog = require("src/model/catalog/modelCatalog")
 local npcAnimationSets
 
 local selection = {}
@@ -9,9 +9,10 @@ local parts = {}
 local firstLocShapes = {}
 
 local function showInfo(view, kind, assetId, clientName, asset)
-    local displayName = search.displayName(kind, assetId, asset)
+    local displayName = modelCatalog.displayName(kind, assetId, asset)
     view.info.content = kind .. " " .. assetId .. (displayName and (" — " .. displayName) or "")
     view.setClientName(clientName or "")
+    return displayName
 end
 
 local shapeNames = {
@@ -30,12 +31,11 @@ local shapeNames = {
 }
 
 -- Each tab keeps its own Seq while sharing the preview and placed model.
-local seqFields = { npc = "seqId", models = "assetSeqId", loc = "locSeqId", obj = "objSeqId" }
+local seqFields = { npc = "seqId", models = "assetSeqId", loc = "locSeqId" }
 local seqStatus = {
     npc = "Seq applied. An incompatible skeleton may show no movement.",
     models = "Seq applied to model. An incompatible rig may show no movement.",
     loc = "Seq applied to Loc models. Some models may not animate.",
-    obj = "Seq applied to Obj. Most items have no compatible animation.",
 }
 
 local function showSeq(view, seqId, name)
@@ -136,10 +136,10 @@ function selection.selectNpc(view, npcId)
     local state = view.state
     local changed = state.npcId ~= npcId
     -- Returning from another tab keeps the chosen framing. A different NPC
-    -- starts centered with a distance estimated from its overlay height.
+    -- gets fresh camera and pan values.
     if changed then
         state.npcDistance = nil
-        state.fitCentre.npc = nil
+        state.heightShift.npc = 0
         state.pan.npc.x, state.pan.npc.y = 0, 0
     end
     state.npcId = npcId
@@ -150,7 +150,7 @@ function selection.selectNpc(view, npcId)
     local baseName = baseSet and baseSet.configName
     local group
     if baseSet then
-        npcAnimationSets = npcAnimationSets or require("src/npcAnimationSets")
+        npcAnimationSets = npcAnimationSets or require("src/model/catalog/npcAnimationSets")
         group = npcAnimationSets and npcAnimationSets[baseSet.id]
     end
     local catalog, idleId = loadNpcSeqs(group)
@@ -166,8 +166,8 @@ function selection.selectNpc(view, npcId)
 
     view.model:SetModel(ui.ModelType.NPC_MODEL, npcId)
     view.model.animID = state.seqId or -1
-    placement.setAsset("npc", npcId, view.model.animID, state.height)
-    view.setDistance(state.npcDistance or math.max(1200, state.height * 2.5))
+    placement.setAsset("npc", npcId, view.model.animID, state.height, npcConfig)
+    view.frameAsset(npcConfig)
     showInfo(view, "NPC", npcId, view.names.npc[npcId], npcConfig)
     if view.setNpcSeqCatalog then view.setNpcSeqCatalog(catalog) end
     if state.seqId then
@@ -182,7 +182,7 @@ function selection.selectModel(view, assetId)
     local state = view.state
     if state.assetId ~= assetId then
         state.assetDistance = nil
-        state.fitCentre.models = nil
+        state.heightShift.models = 0
         state.pan.models.x, state.pan.models.y = 0, 0
     end
     state.assetId = assetId
@@ -193,7 +193,7 @@ function selection.selectModel(view, assetId)
     view.model:SetModel(ui.ModelType.MODEL, assetId)
     view.model.animID = state.assetSeqId or -1
     placement.setAsset("models", assetId, view.model.animID, state.height)
-    view.setDistance(state.assetDistance or math.max(1200, state.height * 2.5))
+    view.frameAsset()
     showInfo(view, "Model", assetId, view.names.models[assetId])
     view.setSeqInfo(state.assetSeqId and ("Seq " .. state.assetSeqId .. "  " .. view.names.seq[state.assetSeqId])
         or "No Seq selected")
@@ -212,20 +212,19 @@ function selection.selectObj(view, objId)
     local state = view.state
     if state.objId ~= objId then
         state.objDistance = nil
-        state.fitCentre.obj = nil
+        state.heightShift.obj = 0
         state.pan.obj.x, state.pan.obj.y = 0, 0
     end
     state.objId = objId
-    -- The API does not expose item model bounds, so start with a neutral fit.
     state.height = 700
 
     view.model:SetModel(ui.ModelType.OBJECT, objId)
-    view.model.animID = state.objSeqId or -1
+    view.model.animID = -1
     placement.setAsset("obj", objId, view.model.animID, state.height)
-    view.setDistance(state.objDistance or 1750)
-    showInfo(view, "Obj", objId, view.names.obj[objId], obj)
-    view.setSeqInfo(state.objSeqId and ("Seq " .. state.objSeqId .. "  " .. view.names.seq[state.objSeqId])
-        or "No Seq selected")
+    view.frameAsset(obj)
+    local clientName = view.names.obj[objId]
+    local displayName = showInfo(view, "Obj", objId, clientName, obj)
+    view.setObjInfo(obj, objId, displayName, clientName)
     view.setStatus("Obj loaded. Use camera distance to adjust the preview.")
 end
 
@@ -295,7 +294,7 @@ local function setShape(view)
         view.shapeInfo.content = locConfig.isMultiLoc and "MultiLoc: no direct shape" or "No model shapes"
         view.shapePage.content = "0 / 0"
         view.setSeqInfo("No model for this Loc")
-        view.setDistance(state.locDistance or 1750)
+        view.frameAsset()
         view.setStatus("This Loc has no direct model to preview.")
         return
     end
@@ -308,7 +307,7 @@ local function setShape(view)
         view.model:SetModel(ui.ModelType.NONE, 0)
         view.model.animID = -1
         view.setSeqInfo("No model for this shape")
-        view.setDistance(state.locDistance or 1750)
+        view.frameAsset()
         view.setStatus("This shape has no model to preview.")
         return
     end
@@ -329,7 +328,7 @@ local function setShape(view)
     else
         view.setSeqInfo("No Seq selected")
     end
-    view.setDistance(state.locDistance or 1750)
+    view.frameAsset(locConfig)
     view.setStatus("Loc shape loaded. Use camera distance to adjust the preview.")
 end
 
@@ -343,7 +342,7 @@ function selection.selectLoc(view, locId)
     local changed = state.locId ~= locId
     if changed then
         state.locDistance = nil
-        state.fitCentre.loc = nil
+        state.heightShift.loc = 0
         state.pan.loc.x, state.pan.loc.y = 0, 0
         state.shapeIndex = selection.findLocShape(locId) or 1
     end
@@ -361,23 +360,20 @@ function selection.stepShape(view, delta)
     if not locConfig then return end
     local count = #locConfig.locShapeTypes
     if count == 0 then return end
-    view.state.shapeIndex = ((view.state.shapeIndex - 1 + delta) % count) + 1
-    view.state.fitCentre.loc = nil
+    local state = view.state
+    local shapeIndex = ((state.shapeIndex - 1 + delta) % count) + 1
+    if shapeIndex ~= state.shapeIndex then
+        state.shapeIndex = shapeIndex
+        state.locDistance = nil
+        state.heightShift.loc = 0
+        state.pan.loc.x, state.pan.loc.y = 0, 0
+    end
     setShape(view)
 end
 
 function selection.applyLocTransform(view, position, rotation)
-    local scale = Vector3.new(1, 1, 1)
-    if locConfig then
-        -- Loc offsets apply before scale, followed by the post-offset.
-        local offset, post = locConfig.modelOffset, locConfig.modelPostOffset
-        scale = locConfig.modelScale
-        position = Vector3.new(
-            position.x + offset.x * scale.x + post.x,
-            position.y + offset.y * scale.y + post.y,
-            position.z + offset.z * scale.z + post.z
-        )
-    end
+    -- The preview position already includes the Loc's config translation.
+    local scale = locConfig and locConfig.modelScale or Vector3.new(1, 1, 1)
     view.model:SetTransform(position, rotation, scale, 0)
     for _, part in ipairs(parts) do
         part:SetTransform(position, rotation, scale, 0)

@@ -1,31 +1,56 @@
-local modelviewer = require("src/modelviewer")
-local fonts = require("src/fonts")
+local modelViewer = require("src/model/modelViewer")
+local fontViewer = require("src/fonts/fontViewer")
+local audioBrowser = require("src/audio/ui/browser")
+local ribbon = require("src/ui/ribbon")
+local colourPicker = require("src/ui/colourPicker")
+local dragCapture = require("src/ui/components/dragCapture")
+local tooltip = require("src/ui/components/compactTooltip")
 
-local ribbon
+local tools = {
+    { label = "Model Viewer", open = modelViewer.openWindow, update = modelViewer.update, shutdown = modelViewer.shutdown },
+    { label = "Font Viewer", open = fontViewer.openWindow, update = fontViewer.update, shutdown = fontViewer.shutdown },
+    { label = "Audio Browser", open = audioBrowser.open, update = audioBrowser.update, shutdown = audioBrowser.shutdown },
+}
 
-local function onRibbonOpened(event)
-    -- The host may already have cleared the previous ribbon content.
-    if ribbon then pcall(function() ribbon:Destroy() end) end
-    ribbon = prettyui.SimpleView.new(event.component, {
-        width = event.component.width,
-        height = event.component.height,
-    })
-    ribbon:AddTitle("Model Viewer")
-    ribbon:AddText({ text = "Search NPCs, Locs, Objs, Seqs, and raw model assets in a separate window." })
-    ribbon:AddFancyButton("Open Viewer", modelviewer.openWindow, {
-        variant = "positive", width = event.component.width - 64,
-    })
-    ribbon:AddText({ text = "Preview fonts in a separate window." })
-    ribbon:AddFancyButton("Font Viewer", fonts.openWindow, {
-        width = event.component.width - 64,
-    })
+local function cancelInput()
+    dragCapture.cancelActive()
+    modelViewer.cancelInput()
+    audioBrowser.cancelInput()
+    tooltip.hideAll()
 end
 
-Event.ContentLayerReady.Subscribe("modelview_ribbon", onRibbonOpened)
+Event.ContentLayerReady.Subscribe("rsToolkitRibbon", function(event)
+    ribbon.mount(event.component, tools)
+end)
+Event.Logic.Subscribe("rsToolkitUi", function()
+    dragCapture.update()
+    tooltip.update()
+    for _, tool in ipairs(tools) do tool.update() end
+    colourPicker.update()
+end)
+Event.WindowFocusChanged.Subscribe("rsToolkitFocus", function(event)
+    if not event.hasFocus then cancelInput() end
+end)
+Event.GameStateChanged.Subscribe("rsToolkitGameState", function(event)
+    local leavingGame = event.oldState == GameState.GAME and event.newState ~= GameState.GAME
+    if leavingGame then
+        cancelInput()
+        colourPicker.closeAll()
+        modelViewer.cancelPlacement()
+    end
+    if event.newState == GameState.LOBBY or event.newState == GameState.LOGINSCREEN then
+        modelViewer.logout()
+        audioBrowser.shutdown()
+    end
+end)
 
 function PluginShutdown()
-    modelviewer.shutdown()
-    fonts.shutdown()
-    Event.ContentLayerReady.Unsubscribe("modelview_ribbon")
-    if ribbon then pcall(function() ribbon:Destroy() end) end
+    Event.ContentLayerReady.Unsubscribe("rsToolkitRibbon")
+    Event.Logic.Unsubscribe("rsToolkitUi")
+    Event.WindowFocusChanged.Unsubscribe("rsToolkitFocus")
+    Event.GameStateChanged.Unsubscribe("rsToolkitGameState")
+    cancelInput()
+    colourPicker.closeAll()
+    for _, tool in ipairs(tools) do tool.shutdown() end
+    ribbon.release()
 end

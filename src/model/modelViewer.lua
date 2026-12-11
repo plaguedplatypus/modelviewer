@@ -1,9 +1,14 @@
 -- Owns the model viewer window, its shared preview, and the camera controls.
+local modelCatalog = require("src/model/catalog/modelCatalog")
 local search = require("src/search")
-local modelSearch = require("src/modelSearch")
-local placement = require("src/placement")
-local selection = require("src/assetSelection")
-local playerEmotes = require("src/playerEmotes")
+local searchPanels = require("src/model/ui/searchPanels")
+local placement = require("src/model/placement")
+local selection = require("src/model/assetSelection")
+local framing = require("src/model/previewFraming")
+local controls = require("src/ui/components/controls")
+local button, label = controls.positionedButton, controls.text
+local colourPicker = require("src/ui/colourPicker")
+local windows = require("src/ui/components/window")
 
 local viewer = {}
 local window
@@ -19,6 +24,8 @@ local status
 local distanceField
 local yawField
 local pitchField
+local drawHeight
+local drag
 local defaultBackground = 0x12110F
 local assetWidth = 258
 local sidebarWidth = 280
@@ -26,6 +33,10 @@ local accentColour = 0xF3C971FF
 local mutedColour = 0xB8AA90FF
 local borderColour = 0x665B4DFF
 local panelColour = 0x28241DFF
+local previewFov = 50
+local tanHalfFov = math.tan(math.rad(previewFov / 2))
+local previewFrame = framing.estimate("npc")
+local distanceFields = { npc = "npcDistance", models = "assetDistance", loc = "locDistance", obj = "objDistance" }
 
 -- Each asset tab keeps its own model angle, camera distance, height, and pan.
 local state = {
@@ -36,7 +47,6 @@ local state = {
     seqId = nil,
     assetSeqId = nil,
     locSeqId = nil,
-    objSeqId = nil,
     tab = "npc",
     distance = 2200,
     npcDistance = nil,
@@ -48,7 +58,6 @@ local state = {
     lockPitch = true,
     background = defaultBackground,
     heightShift = { npc = 0, models = 0, loc = 0, obj = 0 },
-    fitCentre = {},
     rotation = {
         npc = { yaw = 0, pitch = 0 },
         models = { yaw = 0, pitch = 0 },
@@ -69,18 +78,6 @@ local view = {
     state = state,
     names = {},
 }
-
--- Use the same native text, input, and button styles throughout the window.
-local function label(parent, content, x, y, width, colour)
-    local text = ui.Text.new(parent)
-    text:SetPos(x, y)
-    text:SetSize(width, 22)
-    text.content = content
-    text.font = id.Font.MUSEO_SANS_15PT_REGULAR
-    text.rgba = colour or 0xE8DDC7FF
-    text.clickthrough = true
-    return text
-end
 
 -- Return a setter that wraps long config names within words, even after a resize.
 local function wrappedTextSetter(text)
@@ -110,16 +107,6 @@ local function field(parent, content, x, y, width)
     return input
 end
 
-local function button(parent, caption, x, y, width, pressed, height)
-    local control = ui.Button.new(parent)
-    control:SetPos(x, y)
-    control:SetSize(width, height or 30)
-    control.stylesheetID = id.StyleSheet.BUTTON_DEFAULT
-    control.label = caption
-    control:Subscribe(ui.Hook.ONBUTTONPRESSED, pressed)
-    return control
-end
-
 local function rectangle(parent, colour, filled)
     local shape = ui.Rectangle.new(parent)
     shape.fill = filled
@@ -138,47 +125,10 @@ local function heading(parent, caption)
 end
 
 local function setStatus(message)
-    status.content = message
+    if status and windows.isAttached(window) then status.content = message end
 end
 
 placement.init(state, setStatus)
-
-local function getCentre()
-    return (state.fitCentre[state.tab] or (state.tab == "obj" and 0 or state.height / 2))
-        + state.heightShift[state.tab]
-end
-
--- Picking bounds are available for some NPCs and Locs, but they are not
--- rendered model bounds. Use their tile footprint as a minimum estimate.
-local function getFitBounds()
-    local asset, spanX, spanZ, height
-    if state.tab == "npc" then
-        asset = config.NPC.FromID(state.npcId)
-        if not asset then return end
-        spanX = math.max(1, asset.gridSize) * 512
-        spanZ = spanX
-        height = math.max(700, asset.overlayHeight, spanX * 1.6)
-    elseif state.tab == "loc" and state.locId then
-        asset = config.Loc.FromID(state.locId)
-        if not asset then return end
-        spanX = math.max(1, asset.width) * 512
-        spanZ = math.max(1, asset.length) * 512
-        height = math.max(700, math.max(spanX, spanZ) * 2.3)
-    else
-        return
-    end
-
-    local minX, maxX = -spanX / 2, spanX / 2
-    local minY, maxY = 0, height
-    local minZ, maxZ = -spanZ / 2, spanZ / 2
-    local bounds = asset.customBounding
-    if bounds then
-        minX, maxX = math.min(minX, bounds.minX), math.max(maxX, bounds.maxX)
-        minY, maxY = math.min(minY, bounds.minY), math.max(maxY, bounds.maxY)
-        minZ, maxZ = math.min(minZ, bounds.minZ), math.max(maxZ, bounds.maxZ)
-    end
-    return minX, maxX, minY, maxY, minZ, maxZ
-end
 
 -- Model pitch follows the model's yawed local axis. Convert a tilt around the
 -- screen's horizontal axis to yaw/pitch/roll so it keeps its direction at 180 degrees.
@@ -195,18 +145,18 @@ local function modelRotation(angle)
 end
 
 local function applyPreviewTransform()
-    -- Convert drag distance in interface units to model units at this zoom.
-    -- Compensate for pitch around the same centre the camera looks at.
+    -- Keep the estimated centre stationary while the model turns. Apply manual
+    -- pan in screen directions, using world units at the current camera distance.
     if group.height <= 0 then return end
     local pan = state.pan[state.tab]
     local angle = state.rotation[state.tab]
-    local pitch = math.rad(angle.pitch)
-    local centre = getCentre()
-    local worldPerUnit = state.distance * 2 * math.tan(math.rad(25)) / group.height
+    local frame = previewFrame
+    local x, y, z = framing.rotatePivot(frame, math.rad(angle.yaw), math.rad(angle.pitch))
+    local worldPerUnit = state.distance * 2 * tanHalfFov / group.height
     local position = Vector3.new(
-        pan.x * worldPerUnit,
-        -pan.y * worldPerUnit + centre * (1 - math.cos(pitch)),
-        -centre * math.sin(pitch)
+        (frame.offsetX or 0) + frame.x - x + pan.x * worldPerUnit,
+        (frame.offsetY or 0) + frame.y - y - pan.y * worldPerUnit,
+        (frame.offsetZ or 0) + frame.z - z
     )
     angle.transform = modelRotation(angle)
     if state.tab == "loc" then
@@ -218,18 +168,18 @@ end
 
 -- Rebuild the fixed group camera when zoom or the displayed model's height changes.
 local function applyCamera()
-    -- Item models sit near their origin. Looking above it puts small Objs near
-    -- the bottom of the preview; other tabs use their height estimate. The
-    -- slider adjusts that starting point without changing the model itself.
-    local centre = getCentre()
+    local frame = previewFrame
+    local x = frame.x + (frame.offsetX or 0)
+    local y = frame.y + (frame.offsetY or 0) + state.heightShift[state.tab]
+    local z = frame.z + (frame.offsetZ or 0)
     local cameraType = ui.ModelCamera or ui.ModelCameraInfo
     local camera = cameraType.new()
-    camera:SetFOV(50, 0)
-    camera:SetPosition(Vector3.new(0, centre, -state.distance), 0)
-    camera:SetLookAt(Vector3.new(0, centre, 0), 0)
+    camera:SetFOV(previewFov, 0)
+    camera:SetPosition(Vector3.new(x, y, z - state.distance), 0)
+    camera:SetLookAt(Vector3.new(x, y, z), 0)
     -- A near plane of 1 spreads depth precision too thin at normal zoom.
     -- Armour and clothing surfaces can then fight over which one is in front.
-    camera:SetClipPlanes(math.max(1, state.distance * 0.05), math.max(state.distance * 10, centre * 10))
+    camera:SetClipPlanes(math.max(1, state.distance * 0.05), math.max(state.distance * 10, math.abs(y) * 10))
     -- Like the placement overlay, let the UI behind the model group show through.
     -- The UI draws the selected colour directly, outside the camera's colour grading.
     camera.clearColour = Vector4.new(0, 0, 0, 0)
@@ -245,162 +195,33 @@ end
 -- Each tab remembers its own camera distance.
 local function setDistance(distance)
     state.distance = distance
-    if state.tab == "npc" then
-        state.npcDistance = distance
-    elseif state.tab == "models" then
-        state.assetDistance = distance
-    elseif state.tab == "loc" then
-        state.locDistance = distance
-    else
-        state.objDistance = distance
-    end
+    state[distanceFields[state.tab]] = distance
     distanceField.content = string.format("%.0f", distance)
     applyCamera()
     applyPreviewTransform()
 end
 
-view.setStatus = setStatus
-view.setDistance = setDistance
-
--- NPCs, Locs, Objs, Seqs, and raw assets use the same sparse-ID catalog search.
--- Each asset tab keeps its own asset and Seq searches visible side by side.
-local assetFields = { NPC = "npcId", Model = "assetId", Loc = "locId", Obj = "objId" }
-local seqFields = { NPC = "seqId", Model = "assetSeqId", Loc = "locSeqId", Obj = "objSeqId" }
-local function makeSearchPanels(panels, kind, names, selected, seqSelected)
-    local assetSearch, animations = panels.assets, panels.animations
-    local isLoc, isNpc = kind == "Loc", kind == "NPC"
-    local hasConfigured = isLoc or isNpc
-    local hasEmotes = isNpc or kind == "Model"
-    local hasModes = hasConfigured or hasEmotes
-    local seqTop = hasModes and 34 or 0
-    local function makeSeqLayer()
-        local layer = ui.Layer.new(animations)
-        layer:SetPos(0, seqTop)
-        layer:SetSize(0, -seqTop, 1, 1)
-        layer.hidden = hasModes
-        return layer
-    end
-
-    local function createSearch(layer, options, selectedField)
-        options.getSelected = options.getSelected or function() return state[selectedField] end
-        options.setStatus = function(message)
-            if not assetSearch.hidden and not layer.hidden then setStatus(message) end
-        end
-        options.label = label
-        options.field = field
-        options.button = button
-        return modelSearch.create(layer, options)
-    end
-
-    createSearch(assetSearch, {
-        kind = kind,
-        width = assetWidth,
-        names = names,
-        select = selected,
-        acceptsLoc = isLoc and selection.findLocShape or nil,
-    }, assetFields[kind])
-
-    local seqField = seqFields[kind]
-    local seqSearch = makeSeqLayer()
-    local allLabel = isLoc and "All" or "All Seq"
-    local refreshAll = createSearch(seqSearch, {
-        kind = "Seq", names = seqNames, select = seqSelected,
-        width = sidebarWidth,
-        caption = not hasModes and allLabel or nil,
-    }, seqField)
-    if not hasModes then return refreshAll end
-
-    local modes = {}
-    local modeLine = rectangle(animations, accentColour, true)
-    local modeWidth = isNpc and 89 or 104
-    local function showMode(active)
-        for _, mode in ipairs(modes) do mode.layer.hidden = mode ~= active end
-        modeLine:SetPos(active.x, 28)
-        modeLine:SetSize(modeWidth, 2)
-    end
-
-    local modeChosen = false
-    local function addMode(caption, layer, refresh, onShow)
-        local x = #modes * (modeWidth + 6)
-        local mode = { layer = layer, x = x, refresh = refresh }
-        modes[#modes + 1] = mode
-        button(animations, caption, x, 0, modeWidth, function()
-            modeChosen = true
-            showMode(mode)
-            refresh()
-            if onShow then onShow() end
-        end, 26)
-        return mode
-    end
-
-    local configuredMode
-    local setConfiguredCatalog
-    local catalogField = isNpc and "npcSeqNames" or "locSeqNames"
-    if hasConfigured then
-        local configuredLabel = isNpc and "Default" or "Configured"
-        local animationDescription = configuredLabel:lower() .. " animations"
-        local configuredSearch = makeSeqLayer()
-        local refreshConfigured, setCatalog = createSearch(configuredSearch, {
-            kind = "Seq", names = { count = 0, maxId = 0, source = configuredLabel .. " animations" },
-            width = sidebarWidth, select = seqSelected,
-        }, seqField)
-        setConfiguredCatalog = setCatalog
-        configuredMode = addMode(configuredLabel, configuredSearch, refreshConfigured, function()
-            local catalog = view[catalogField]
-            if not catalog then
-                local article = isNpc and "an " or "a "
-                setStatus("Select " .. article .. kind .. " to see its " .. animationDescription .. ".")
-            elseif catalog.count == 0 then
-                setStatus("No " .. animationDescription .. " for this " .. kind .. ". Choose " .. allLabel .. " to try a Seq.")
-            end
-        end)
-    end
-
-    if hasEmotes then
-        local emoteSearch = makeSeqLayer()
-        local seqByEmote, emoteBySeq, selectedEmote
-        local refreshEmotes, setEmoteCatalog = createSearch(emoteSearch, {
-            kind = "Emote", names = { count = 0, maxId = 0, source = "Player emotes" },
-            width = sidebarWidth,
-            getSelected = function()
-                local seqId = state[seqField]
-                if not seqId or not emoteBySeq then return nil end
-                if seqByEmote[selectedEmote] == seqId then return selectedEmote end
-                return emoteBySeq[seqId]
-            end,
-            select = function(emoteId)
-                local seqId = seqByEmote[emoteId]
-                if seqId then
-                    selectedEmote = emoteId
-                    seqSelected(seqId)
-                else
-                    setStatus("No body animation is available for this emote.")
-                end
-            end,
-        }, seqField)
-        addMode("Emotes", emoteSearch, refreshEmotes, function()
-            if seqByEmote then return end
-            local catalog
-            catalog, seqByEmote, emoteBySeq = playerEmotes.load()
-            setEmoteCatalog(catalog)
-        end)
-    end
-
-    local allMode = addMode(allLabel, seqSearch, refreshAll)
-    showMode(isLoc and configuredMode or allMode)
-    if hasConfigured then
-        local setCatalogField = isNpc and "setNpcSeqCatalog" or "setLocSeqCatalog"
-        view[setCatalogField] = function(catalog)
-            -- Prefer the BAS list when one is available, until the user picks a mode.
-            if isNpc and not modeChosen then showMode(catalog.count > 0 and configuredMode or allMode) end
-            setConfiguredCatalog(catalog)
-        end
-        if view[catalogField] then view[setCatalogField](view[catalogField]) end
-    end
-    return function()
-        for _, mode in ipairs(modes) do mode.refresh() end
-    end
+local function getFitDistance()
+    if not previewFrame.halfWidth or group.width <= 0 or group.height <= 0 then return end
+    local angle = state.rotation[state.tab]
+    return framing.fitDistance(previewFrame, math.rad(angle.yaw), math.rad(angle.pitch),
+        group.width / group.height, tanHalfFov)
 end
+
+local function getStartingDistance()
+    local distance = state.tab == "npc" and math.max(1200, state.height * 2.5) or 1750
+    if previewFrame.autoFit then distance = math.max(distance, getFitDistance() or 0) end
+    return distance
+end
+
+-- Called after each asset or shape loads. Returning to the same asset keeps its zoom.
+function view.frameAsset(asset)
+    previewFrame = framing.estimate(state.tab, asset, state.height)
+    drawHeight()
+    setDistance(state[distanceFields[state.tab]] or getStartingDistance())
+end
+
+view.setStatus = setStatus
 
 local function numberFrom(input, description)
     local value = tonumber(input.content)
@@ -433,52 +254,79 @@ local function applyRotation()
     setStatus("Model rotation applied.")
 end
 
--- PrettyUI hides this window on close, so reopening it keeps the player's
--- chosen position and the current viewer state.
-function viewer.openWindow()
-    if window and window.root and ui.Interfaces:GetInterface(window.interfaceID) then
-        window:Show()
-        return
-    end
-    -- The host can remove an interface on reload. Drop callbacks to its old
-    -- components before building a new window.
+function viewer.cancelPlacement()
+    if not windows.isAttached(window) then placement.setButton(nil) end
+    placement.cancel()
+end
+
+function viewer.logout()
+    viewer.cancelPlacement()
+    placement.clear()
+end
+
+local function releaseWindow()
+    -- Tile-selection callbacks must release their button before the host disappears.
     placement.setButton(nil)
     placement.cancel()
-    window = nil
+    if window then colourPicker.close(window) end
+    windows.destroy(window)
+    window, status, drag = nil, nil, nil
     selection.reset()
+end
+
+function viewer.update()
+    if not window then return end
+    if windows.isAttached(window) then
+        windows.update(window)
+    else
+        releaseWindow()
+    end
+end
+
+function viewer.cancelInput()
+    drag = nil
+end
+
+-- Reuse the attached frame to keep its geometry, searches, and preview.
+function viewer.openWindow()
+    if windows.show(window) then return end
+    releaseWindow()
     view.npcBaseSet = nil
     view.npcSeqNames = nil
     view.setNpcSeqCatalog = nil
     view.locSeqNames = nil
     view.setLocSeqCatalog = nil
 
-    local parent = ui.Interfaces:GetComponent(id.Component.TOPLEVEL_V2__PLUGIN_BUILD_LAYER_TOP)
+    local parent = windows.getHost()
     if not parent then return end
+
+    local minWidth, minHeight = 1020, 650
+    local width = math.max(minWidth, math.min(1200, parent.width))
+    local height = math.max(minHeight, math.min(725, parent.height))
+    window = windows.create({
+        title = "Model Viewer",
+        width = width,
+        height = height,
+        minWidth = minWidth,
+        minHeight = minHeight,
+    }, function()
+        drag = nil
+        colourPicker.close(window)
+    end)
+    if not window then return end
 
     -- Ask the active client for names when the viewer opens.
     npcNames = search.load("NPC")
     seqNames = search.load("Seq")
     view.names.npc = npcNames
     view.names.seq = seqNames
-    local minWidth, minHeight = 1020, 650
-    local width = math.max(minWidth, math.min(1200, parent.width))
-    local height = math.max(minHeight, math.min(725, parent.height))
-    window = prettyui.Window.new(parent, {
-        title = "Model Viewer",
-        width = width,
-        height = height,
-        minWidth = minWidth,
-        minHeight = minHeight,
-        xAnchor = 0.5,
-        yAnchor = 0.5,
-        x = -math.floor(width / 2),
-        y = -math.floor(height / 2),
-        resizable = true,
-        -- Classic mode keeps the native interface locked.
-        respectInterfaceLock = false,
-        scrollable = false,
-        destroyOnClose = false,
-    })
+    local searchOptions = {
+        view = view, seqNames = seqNames, assetWidth = assetWidth, sidebarWidth = sidebarWidth,
+        label = label, field = field, accentColour = accentColour,
+    }
+    local function makeSearchPanels(panels, kind, names, selected, seqSelected)
+        return searchPanels.create(window, panels, kind, names, selected, seqSelected, searchOptions)
+    end
     local content = window.content
     local inset, gap = 10, 12
     local assetColumn = ui.Layer.new(content)
@@ -511,7 +359,7 @@ function viewer.openWindow()
     view.info = assetInfo
     view.setClientName = wrappedTextSetter(clientInfo)
 
-    -- Each tab owns two browsers. Keep their queries while switching the shared preview.
+    -- Keep each tab's searches in place while switching the shared preview.
     local animationFooter = 232
     local locShapeHeight = 62
     local tabTop = 38
@@ -522,10 +370,14 @@ function viewer.openWindow()
         assets:SetPos(0, tabTop)
         assets:SetSize(0, -tabTop - (kind == "loc" and locShapeHeight or 0), 1, 1)
         assets.hidden = true
-        local animations = ui.Layer.new(sidebar)
-        animations:SetSize(0, -animationFooter, 1, 1)
-        animations.hidden = true
-        tabs[kind] = { assets = assets, animations = animations }
+        local panels = { assets = assets }
+        if kind ~= "obj" then
+            local animations = ui.Layer.new(sidebar)
+            animations:SetSize(0, -animationFooter, 1, 1)
+            animations.hidden = true
+            panels.animations = animations
+        end
+        tabs[kind] = panels
     end
     local locShapes = ui.Layer.new(assetColumn)
     locShapes:SetPos(0, -locShapeHeight + 5, 0, 1)
@@ -542,8 +394,10 @@ function viewer.openWindow()
 
     -- Keep animation actions, model details, and placement below the growing list.
     local clearAnimation = button(sidebar, "Clear animation", 0, 0, sidebarWidth, function()
+        local refresh = seqRefresh[state.tab]
+        if not refresh then return end
         selection.clearSeq(view, state.tab)
-        if seqRefresh[state.tab] then seqRefresh[state.tab]() end
+        refresh()
         setStatus("Animation cleared.")
     end)
     clearAnimation:SetPos(0, -animationFooter + 6, 0, 1)
@@ -563,9 +417,66 @@ function viewer.openWindow()
     baseSetHint.hidden = true
     view.baseSetHint = baseSetHint
 
+    local placementHeight = 92
+    -- Obj details fill the right column above the shared world placement controls.
+    local objInfo = ui.Layer.new(sidebar)
+    objInfo:SetSize(0, -placementHeight - gap, 1, 1)
+    heading(objInfo, "Obj information")
+    local objName = label(objInfo, "", 0, 30, sidebarWidth, accentColour)
+    objName:SetHeight(42)
+    objName.maxLines = 2
+    local setObjName = wrappedTextSetter(objName)
+    setObjName("Select an Obj to view its information.")
+
+    -- Mount each property on its own row so native text wrapping cannot merge labels.
+    local objDetails = ui.Layer.new(objInfo)
+    objDetails:SetPos(0, 78)
+    objDetails:SetSize(0, -78, 1, 1)
+    objDetails.hidden = true
+    label(objDetails, "Obj ID", 0, 0, sidebarWidth, mutedColour)
+    local setObjId = controls.copyField(objDetails, { x = 0, y = 23, width = sidebarWidth })
+    label(objDetails, "Config name", 0, 61, sidebarWidth, mutedColour)
+    local setConfigName = controls.copyField(objDetails, { x = 0, y = 84, width = sidebarWidth })
+
+    local detailsTop, rowHeight, labelWidth = 126, 28, 116
+    local values = {}
+    local captions = { "Members only", "Tradeable", "Stacking", "Base value", "Shop sell est.", "GE buy limit" }
+    for index, caption in ipairs(captions) do
+        local y = detailsTop + (index - 1) * rowHeight
+        label(objDetails, caption, 0, y, labelWidth, mutedColour)
+        values[index] = label(objDetails, "", labelWidth, y, sidebarWidth - labelWidth)
+    end
+    local stackNames = { [0] = "Depends on inventory", [1] = "Always", [2] = "Never" }
+    function view.setObjInfo(obj, objId, displayName, clientName)
+        local configName = clientName or obj.configName
+        setObjName(displayName or configName or ("Obj " .. objId))
+        setObjId(tostring(objId))
+        setConfigName(configName)
+        values[1].content = obj.isMembers and "Yes" or "No"
+        values[2].content = obj.isTradeable and "Yes" or "No"
+        values[3].content = stackNames[obj.stackType] or "Unavailable"
+        local cost = math.tointeger(obj.cost)
+        values[4].content = cost and (cost .. " gp") or "Unavailable"
+        -- General stores typically buy at 30% of base value, rounded down.
+        if obj.isTradeable and cost and cost > 0 then
+            -- Split the percentage calculation to retain precision for 64-bit values.
+            local shopSellValue = cost // 10 * 3 + cost % 10 * 3 // 10
+            values[5].content = shopSellValue .. " gp"
+        else
+            values[5].content = "Unavailable"
+        end
+        local buyLimit = math.tointeger(obj.stockmarketBuyLimit)
+        if obj.isStockmarket and buyLimit and buyLimit > 0 then
+            values[6].content = buyLimit .. " per 4 hrs"
+        else
+            values[6].content = obj.isStockmarket and "Unavailable" or "Not GE-traded"
+        end
+        objDetails.hidden = false
+    end
+
     local placementControls = ui.Layer.new(sidebar)
-    placementControls:SetPos(0, -92, 0, 1)
-    placementControls:SetSize(0, 92, 1, 0)
+    placementControls:SetPos(0, -placementHeight, 0, 1)
+    placementControls:SetSize(0, placementHeight, 1, 0)
     heading(placementControls, "World placement")
     local placeButton = button(placementControls, "Place on tile...", 0, 27, sidebarWidth, placement.toggle)
     placement.setButton(placeButton)
@@ -663,7 +574,6 @@ function viewer.openWindow()
     end)
 
     -- Plain drag turns the model; Shift+drag pans it across the preview.
-    local drag
     previewInput:Subscribe(ui.Hook.ONCLICK, function(_, x, y)
         local pan = state.pan[state.tab]
         drag = {
@@ -735,7 +645,7 @@ function viewer.openWindow()
     thumb.rgba = 0xCDA753FF
     thumb.clickthrough = false
 
-    local function drawHeight()
+    drawHeight = function()
         local travel = heightTrack.height - 14
         if travel <= 0 then return end
         local value = state.heightShift[state.tab]
@@ -750,42 +660,26 @@ function viewer.openWindow()
     button(actions, "Center", 0, 0, 74, function()
         local pan = state.pan[state.tab]
         pan.x, pan.y = 0, 0
+        state.heightShift[state.tab] = 0
+        drawHeight()
+        applyCamera()
         applyPreviewTransform()
-        setStatus("Model centered.")
+        setStatus("Preview position reset.")
     end)
 
     button(actions, "Fit model", 80, 0, 84, function()
-        local minX, maxX, minY, maxY, minZ, maxZ = getFitBounds()
         local pan = state.pan[state.tab]
         pan.x, pan.y = 0, 0
         state.heightShift[state.tab] = 0
-        if not minX then
-            -- Raw models and Objs have no size data in the client API.
-            state.fitCentre[state.tab] = nil
-            drawHeight()
-            setDistance(math.max(1200, state.height * 2.5))
+        local distance = getFitDistance()
+        drawHeight()
+        if not distance then
+            setDistance(getStartingDistance())
             setStatus("No size data for this model. Use zoom and the Y slider.")
             return
         end
-
-        local angle = state.rotation[state.tab]
-        local yaw, pitch = math.rad(angle.yaw), math.rad(angle.pitch)
-        local xRadius = math.max(math.abs(minX), math.abs(maxX))
-        local yRadius = (maxY - minY) / 2
-        local zRadius = math.max(math.abs(minZ), math.abs(maxZ))
-        local across = math.abs(math.cos(yaw)) * xRadius + math.abs(math.sin(yaw)) * zRadius
-        local along = math.abs(math.sin(yaw)) * xRadius + math.abs(math.cos(yaw)) * zRadius
-        local vertical = math.abs(math.cos(pitch)) * yRadius + math.abs(math.sin(pitch)) * along
-        local depth = math.abs(math.cos(pitch)) * along + math.abs(math.sin(pitch)) * yRadius
-        local tanHalfFov = math.tan(math.rad(25))
-        local distance = depth + 1.2 * math.max(
-            vertical / tanHalfFov,
-            across / (tanHalfFov * group.width / group.height)
-        )
-        state.fitCentre[state.tab] = (minY + maxY) / 2
-        drawHeight()
         setDistance(math.max(1200, distance))
-        setStatus("Fit estimated from config size. Use the Y slider or zoom to adjust it.")
+        setStatus("Fit estimated from asset data. Use the Y slider or zoom to adjust it.")
     end)
 
     button(actions, "Reset view", 170, 0, 94, function()
@@ -793,10 +687,9 @@ function viewer.openWindow()
         local pan = state.pan[state.tab]
         angle.yaw, angle.pitch = 0, 0
         pan.x, pan.y = 0, 0
-        state.fitCentre[state.tab] = nil
         state.heightShift[state.tab] = 0
         drawHeight()
-        setDistance(math.max(1200, state.height * 2.5))
+        setDistance(getStartingDistance())
         placement.setRotation(state.tab, angle)
         yawField.content, pitchField.content = "0.0", "0.0"
         setStatus("Model and preview reset.")
@@ -808,24 +701,16 @@ function viewer.openWindow()
     local swatchBackdrop = rectangle(backgroundControls, panelColour, true)
     swatchBackdrop:SetSize(0, 0, 1, 1)
     label(backgroundControls, "Background", 6, 5, 86)
-    local function applyBackground(colour)
-        local rgb = math.floor(colour / 256)
+    local function applyBackground(rgb)
         if state.background == rgb then return end
         state.background = rgb
         background.rgba = rgb * 256 + 255
     end
-    local backgroundPicker = prettyui.ColourPicker.new(backgroundControls, {
-        x = 92, y = 2, buttonSize = 26,
-        value = state.background * 256 + 255,
-        alphaSlider = false,
-        windowTitle = "Model preview background",
-        onChange = function(_, colour) applyBackground(colour) end,
-    })
+    local setBackground = colourPicker.swatch(window, backgroundControls, 92, 2, 26,
+        "Model preview background", state.background, applyBackground)
     local resetBackgroundWidth = 132
     local resetBackgroundButton = button(controls, "Reset background", 0, 29, resetBackgroundWidth, function()
-        local colour = defaultBackground * 256 + 255
-        backgroundPicker:SetValue(colour)
-        applyBackground(colour)
+        setBackground(defaultBackground)
         setStatus("Background reset.")
     end)
     resetBackgroundButton:SetPos(-resetBackgroundWidth, 29, 1, 0)
@@ -862,7 +747,8 @@ function viewer.openWindow()
         selection.selectLoc(view, locId)
         if seqRefresh.loc then seqRefresh.loc() end
     end
-    -- Switching tabs restores that tab's selected asset and Seq.
+    local objSearchBuilt = false
+    -- Switching tabs restores that tab's selected asset and any available Seq.
     local function showTab(tab)
         local previous = shownTab
         shownTab = tab
@@ -874,9 +760,13 @@ function viewer.openWindow()
         if previous == "loc" and tab ~= "loc" then selection.clearParts() end
         for kind, panels in pairs(tabs) do
             panels.assets.hidden = kind ~= tab
-            panels.animations.hidden = kind ~= tab
+            if panels.animations then panels.animations.hidden = kind ~= tab end
         end
         locShapes.hidden = tab ~= "loc"
+        local showingObj = tab == "obj"
+        objInfo.hidden = not showingObj
+        clearAnimation.hidden = showingObj
+        modelInfo.hidden = showingObj
         if tab ~= "npc" then baseSetHint.hidden = true end
         tabLine:SetPos(tabPos[tab], 32)
         if tab == "models" then
@@ -890,12 +780,13 @@ function viewer.openWindow()
             end
             if previous ~= "models" then selection.selectModel(view, state.assetId) end
         elseif tab == "obj" then
-            if not seqRefresh.obj then
-                objNames = objNames or search.load("Obj")
+            if not objSearchBuilt then
+                objNames = objNames or search.load("Obj", modelCatalog.includeObjName)
                 view.names.obj = objNames
-                seqRefresh.obj = makeSearchPanels(tabs.obj, "Obj", objNames,
-                    function(objId) selection.selectObj(view, objId) end,
-                    function(seqId) selection.setSeq(view, "obj", seqId) end)
+                makeSearchPanels(tabs.obj, "Obj", objNames, function(objId)
+                    selection.selectObj(view, objId)
+                end)
+                objSearchBuilt = true
             end
             if previous ~= "obj" then
                 if state.objId then
@@ -905,8 +796,7 @@ function viewer.openWindow()
                     model.animID = -1
                     assetInfo.content = "Select an Obj"
                     view.setClientName("")
-                    view.setSeqInfo("No Seq selected")
-                    setDistance(state.objDistance or 1750)
+                    view.frameAsset()
                     setStatus("Select an Obj to preview its item model.")
                 end
             end
@@ -928,7 +818,7 @@ function viewer.openWindow()
                     view.setSeqInfo("No Seq selected")
                     shapeInfo.content = "Select a Loc to view its shapes"
                     shapePage.content = ""
-                    setDistance(state.locDistance or 1750)
+                    view.frameAsset()
                     setStatus("Select a Loc to preview its models.")
                 end
             end
@@ -946,13 +836,12 @@ function viewer.openWindow()
     button(assetColumn, "Locs", tabPos.loc, 0, tabWidth, function() showTab("loc") end)
     button(assetColumn, "Objs", tabPos.obj, 0, tabWidth, function() showTab("obj") end)
     showTab(state.tab)
-    window:Show()
     drawHeight()
 end
 
 function viewer.shutdown()
+    releaseWindow()
     placement.shutdown()
-    if window then window:Destroy() end
 end
 
 return viewer
