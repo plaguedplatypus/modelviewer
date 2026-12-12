@@ -1,8 +1,8 @@
 # RS Toolkit
 
-Preview RuneScape models, fonts, and sound effects from one place.
+Preview RuneScape models, fonts, sprites, and sound effects from one place.
 
-Open **Plugins → RS Toolkit**, then choose a tool. Drag a window by its title bar to move it. You can keep all three tools open at the same time.
+Open **Plugins → RS Toolkit**, then choose a tool. Drag a window by its title bar to move it. You can keep multiple tools open at the same time.
 
 ## Model Viewer
 
@@ -29,3 +29,9 @@ Open **Plugins → RS Toolkit**, then choose a tool. Drag a window by its title 
 3. Click **Add favorite** to save a sound, then find it again under **FAVORITES**.
 
 Use the gear button to choose when playback stops and whether the browser remembers your searches and selections. Preview volume follows the game's **Sound Effects** setting.
+
+## Sprite Viewer
+
+1. Search by name or ID, or use the dropdown to find sprites by category, such as **Bank**, **Buttons**, or **Maps and minimap**. Use **Previous** and **Next** to browse up to 50 sprites in a 10-by-5 grid, or type a page number in **Page** and press **Enter**. Hover over a sprite to see its name.
+2. Click a sprite to see its size and a preview that fits the whole image. Scroll up over the preview to zoom in and down to zoom out, or use **+** and **-**. Click **100%** to see the original size. If the sprite extends beyond the preview, drag to see the rest. If the original size is unknown, the preview still shows a scaled image.
+3. Click the **Sprite name** field and press **Ctrl+A**, then **Ctrl+C** to copy it.

@@ -78,7 +78,7 @@ function controls.input(parent, options)
 end
 
 -- Keep a generated value selectable for copying. The setter takes a string
--- or nil to clear and disable the field. Refreshing the same value preserves selection.
+-- or nil to clear and disable the field. The second return is the field for layout.
 function controls.copyField(parent, options)
     local value, field
     options.onChange = function(edited)
@@ -87,12 +87,13 @@ function controls.copyField(parent, options)
     end
     field = controls.input(parent, options)
     field.enabled = false
-    return function(nextValue)
+    local function setValue(nextValue)
         if nextValue == value then return end
         value = nextValue
         field.content = value or ""
         field.enabled = value ~= nil
     end
+    return setValue, field
 end
 
 -- Keep the native button label style and geometry used by existing toolkit views.

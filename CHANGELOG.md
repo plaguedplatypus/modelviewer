@@ -1,14 +1,21 @@
 # Changelog
 
+## 1.2.0
+
+### Additions
+
+- Open **Sprite Viewer** from **Plugins → RS Toolkit** to browse a fixed grid of 50 sprites per page. Search by name or ID, or filter by categories such as **Bank**, **Panels**, or **Skills**. **All sprites** includes mobile icons and numbered variants.
+- Select a sprite to see its original dimensions when available. The preview starts in **Fit**. Use the mouse wheel or **+** and **-** to zoom, **100%** to show its original size, or drag to pan. Sprites with unknown dimensions still show a scaled preview. Click the **Sprite name** field and press **Ctrl+A**, then **Ctrl+C** to copy the name.
+- The shared window styles now support windows without a title bar and windows with an optional close button.
+
 ## 1.0.2
 
 ### Changes
 
-- The README is now a short guide to opening and using Model Viewer, Font Viewer, and Audio Browser.
-- The RS Toolkit ribbon button now shows a bronze smithing hammer and steel chisel emblem.
-- The **Objs** tab now shows **Obj information** above **World placement**. Select an item to see its ID, config name, membership, tradeability, stacking, and base coin value on separate rows. The panel also shows an estimated general-store sell value and the four-hour Grand Exchange buy limit when available. Click the **Obj ID** or **Config name** field and press Ctrl+A, then Ctrl+C to copy it.
+- Renamed to RS Toolkit.
+- Added a RS Toolkit ribbon icon.
+- The **Objs** tab now shows **Obj information**. Select an item to see its ID, config name, membership, tradeability, stacking, and base coin value on separate rows. The panel also shows an estimated general-store sell value and the four-hour Grand Exchange buy limit when available.
 - Audio Browser and its Settings dialog now use the same movable stone frames as Model Viewer and Font Viewer.
-- RS Toolkit follows Resource Tracker's shared native UI components so window, drag, scrollbar, and tooltip fixes can be carried across the plugins.
 - Open **Model Viewer**, **Font Viewer**, and **Audio Browser** from **Plugins → RS Toolkit**. Each tool has its own window, and all three can stay open at once.
 - Colour editors and Audio Browser Settings now block input in their parent window while leaving the other tools usable.
 - Model Viewer and Font Viewer now open from the Plugins ribbon without PrettyUI. The preview colour swatches open an editor with red, green, and blue sliders and a six-digit hex field. Press **Apply** to use the colour or **Cancel** to keep the current one.

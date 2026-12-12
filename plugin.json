@@ -1,7 +1,7 @@
 {
   "name": "RS Toolkit",
-  "version": "1.0.2",
-  "contactEmailAddress": "direplatypus@outlook.com",
+  "version": "1.2.0",
+  "contactEmailAddress": "RSPluginplatypus@gmail.com",
   "hasRibbonIcon": true,
   "hasSettingsIcon": false,
   "requiredPermissions": []
