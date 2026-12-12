@@ -3,6 +3,7 @@ local catalog = require("src/sprite/catalog")
 local grid = require("src/sprite/grid")
 local preview = require("src/sprite/preview")
 local controls = require("src/ui/components/controls")
+local colourPicker = require("src/ui/colourPicker")
 local tooltip = require("src/ui/components/compactTooltip")
 local windows = require("src/ui/components/window")
 
@@ -16,6 +17,7 @@ end
 
 function viewer.shutdown()
     if tip then tip:destroy() end
+    if window then colourPicker.close(window) end
     windows.destroy(window)
     window, tip, cancelDrag = nil, nil, nil
 end
@@ -34,7 +36,10 @@ function viewer.openWindow()
     viewer.shutdown()
     window = windows.create({
         title = "Sprite Viewer", width = 1110, height = 560, minWidth = 980, minHeight = 480,
-    }, viewer.cancelInput)
+    }, function()
+        viewer.cancelInput()
+        colourPicker.close(window)
+    end)
     if not window then return end
 
     local content = window.content
@@ -52,7 +57,7 @@ function viewer.openWindow()
     details:SetSize(-previewX - inset, -2 * inset, 1, 1)
 
     local select
-    select, cancelDrag = preview.create(details)
+    select, cancelDrag = preview.create(details, window)
     tip = tooltip.new(window.surface, window.isAttached)
 
     local entries = catalog.load()

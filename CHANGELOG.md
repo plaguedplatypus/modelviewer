@@ -2,6 +2,10 @@
 
 ## 1.2.0
 
+### Changes
+
+- Sprite Viewer uses the same dark charcoal preview background as Model Viewer. Click the **Background** swatch to choose a colour, or use **Reset background** to restore dark charcoal.
+
 ### Additions
 
 - Open **Sprite Viewer** from **Plugins → RS Toolkit** to browse a fixed grid of 50 sprites per page. Search by name or ID, or filter by categories such as **Bank**, **Panels**, or **Skills**. **All sprites** includes mobile icons and numbered variants.

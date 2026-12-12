@@ -1,11 +1,14 @@
 -- Fits sprites to the preview and supports manual zoom and pan.
 local controls = require("src/ui/components/controls")
+local colourPicker = require("src/ui/colourPicker")
 local preview = {}
 local minimumZoom, maximumZoom = 1 / 16, 16
 local fallbackPreviewSize = 160
 local wheelZoomStep = 1.25
+local defaultBackground = colourPicker.defaultPreviewBackground
+local backgroundColour = defaultBackground
 
-function preview.create(parent)
+function preview.create(parent, owner)
     local title = controls.label(parent, "Sprite preview", 0, 0, 160, controls.gold)
     title:SetWidth(-198, 1)
     local setScale, zoomBy
@@ -20,12 +23,25 @@ function preview.create(parent)
 
     local viewport = ui.Layer.new(parent)
     viewport:SetPos(0, 32)
-    viewport:SetSize(0, -169, 1, 1)
-    local background = controls.fill(viewport, 0x302E29FF, 0, 0, 0, 0)
+    viewport:SetSize(0, -205, 1, 1)
+    local background = controls.fill(viewport, backgroundColour * 256 + 255, 0, 0, 0, 0)
     background:SetSize(0, 0, 1, 1)
     local sprite = ui.Sprite.new(viewport)
     sprite.clickthrough = true
     sprite.hidden = true
+
+    local backgroundControls = ui.Layer.new(parent)
+    backgroundControls:SetPos(0, -170, 0, 1)
+    backgroundControls:SetSize(0, 28, 1, 0)
+    controls.label(backgroundControls, "Background", 0, 2, 88)
+    local setBackground = colourPicker.swatch(owner, backgroundControls, 88, 0, 26,
+        "Sprite preview background", backgroundColour, function(rgb)
+            backgroundColour = rgb
+            background.rgba = rgb * 256 + 255
+        end)
+    controls.positionedButton(backgroundControls, "Reset background", 124, 0, 132, function()
+        setBackground(defaultBackground)
+    end, 26)
 
     local message = controls.label(parent, "Select a sprite from the grid.", 0, 0, 1)
     message:SetPos(0, -132, 0, 1)

@@ -3,7 +3,7 @@ local controls = require("src/ui/components/controls")
 local button, fill = controls.positionedButton, controls.fill
 local windows = require("src/ui/components/window")
 
-local picker = {}
+local picker = { defaultPreviewBackground = 0x12110F }
 local editors = {}
 
 -- Closing one tool only releases its own editor.

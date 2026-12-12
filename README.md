@@ -35,3 +35,5 @@ Use the gear button to choose when playback stops and whether the browser rememb
 1. Search by name or ID, or use the dropdown to find sprites by category, such as **Bank**, **Buttons**, or **Maps and minimap**. Use **Previous** and **Next** to browse up to 50 sprites in a 10-by-5 grid, or type a page number in **Page** and press **Enter**. Hover over a sprite to see its name.
 2. Click a sprite to see its size and a preview that fits the whole image. Scroll up over the preview to zoom in and down to zoom out, or use **+** and **-**. Click **100%** to see the original size. If the sprite extends beyond the preview, drag to see the rest. If the original size is unknown, the preview still shows a scaled image.
 3. Click the **Sprite name** field and press **Ctrl+A**, then **Ctrl+C** to copy it.
+
+Click the **Background** swatch to change the sprite preview colour. Use **Reset background** to restore the default dark charcoal.

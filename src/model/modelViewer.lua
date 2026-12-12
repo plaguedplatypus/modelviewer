@@ -26,7 +26,7 @@ local yawField
 local pitchField
 local drawHeight
 local drag
-local defaultBackground = 0x12110F
+local defaultBackground = colourPicker.defaultPreviewBackground
 local assetWidth = 258
 local sidebarWidth = 280
 local accentColour = 0xF3C971FF
