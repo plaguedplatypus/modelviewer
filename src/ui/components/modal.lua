@@ -26,7 +26,7 @@ local borderStyles = {
     },
     stone = {
         borderTint = 0xFFBE87FF,
-        backgroundSprite = "BACKGROUND_TEXTURE",
+        backgroundSprite = "RS3_CHILD_CONTENT_TILE",
         backgroundFill = 0x241C14FF,
         closeIconTop = 3,
         closeIconRight = 4,

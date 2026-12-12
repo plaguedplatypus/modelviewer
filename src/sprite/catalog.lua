@@ -1,5 +1,5 @@
--- Indexes every sprite name exposed by the active client and joins its cache dimensions.
-local dimensions
+-- Indexes every sprite name exposed by the active client and resolves cache dimensions by name.
+local sizesByName
 local catalog = {}
 
 -- The client exposes sprite names and IDs. Match whole name tokens so, for
@@ -19,13 +19,15 @@ end
 catalog.filters = {
     { label = "All sprites" },
     { label = "Abilities", includes = named("ABILITY", "ABILITIES") },
-    { label = "Arrows", includes = named("ARROW", "ARROWS") },
+    { label = "Arrows", includes = named("ARROW", "ARROWS", "DIRECTION", "ROTATE") },
     { label = "Bank", includes = named("BANK", "BANKING") },
     { label = "Buttons", includes = named("BUTTON", "BUTTONS", "BTN") },
+    { label = "Progress Bars", includes = named("HEADBAR", "PROGRESS") },
     { label = "Icons", includes = named("ICON", "ICONS") },
     { label = "Inventory", includes = named("INVENTORY", "INV") },
-    { label = "Panels", includes = named("PANEL", "PANELS", "FRAME", "FRAMES", "WINDOW", "WINDOWS") },
-    { label = "Maps and minimap", includes = named("MAP", "WORLDMAP", "MINIMAP") },
+    { label = "Leagues", includes = named("LEAGUE", "LEAGUES") },
+    { label = "Maps and Minimap", includes = named("MAP", "WORLDMAP", "MINIMAP") },
+    { label = "Panels", includes = named("PANEL", "PANELS", "FRAME", "FRAMES", "WINDOW", "WINDOWS", "HEADER", "TILE") },
     { label = "Quests", includes = named("QUEST", "QUESTS") },
     { label = "Skills", includes = named("SKILL", "SKILLS", "SKILLING") },
     { label = "Treasure Hunter", includes = named("TH", "TREASURE_HUNTER") },
@@ -34,11 +36,29 @@ catalog.filters = {
     { label = "Unknown size", includes = function(entry) return entry.size == nil end },
 }
 
+-- JS5 group names are hashed in lower case. The client exposes a comma
+-- before a numbered sprite suffix as an underscore in the Lua name.
+local function cachedSize(name)
+    local hash = 0
+    for index = 1, #name do hash = (31 * hash + name:byte(index)) & 0xFFFFFFFF end
+    return sizesByName[hash]
+end
+
+local function findSize(name)
+    local lowerName = name:lower()
+    local exactSize = cachedSize(lowerName)
+    local numberedName = lowerName:gsub("_(%d+)$", ",%1")
+    if lowerName == numberedName then return exactSize end
+    local numberedSize = cachedSize(numberedName)
+    if exactSize and numberedSize then return nil end
+    return exactSize or numberedSize
+end
+
 function catalog.load()
     local entries, seen = {}, {}
     local ids = id.Sprite
     if not ids then return entries end
-    dimensions = dimensions or require("src/sprite/spriteDimensions").sizes
+    sizesByName = sizesByName or require("src/sprite/spriteDimensions").sizesByName or {}
     for key, value in pairs(ids) do
         local numericKey = type(key) == "number"
         local rawId = numericKey and key or value
@@ -47,7 +67,7 @@ function catalog.load()
         if spriteId and spriteId >= 0 and type(name) == "string" and not seen[name] then
             seen[name] = true
             entries[#entries + 1] = {
-                id = spriteId, name = name, searchName = name:upper(), size = dimensions[spriteId],
+                id = spriteId, name = name, searchName = name:upper(), size = findSize(name),
             }
         end
     end

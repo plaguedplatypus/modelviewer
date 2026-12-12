@@ -13,12 +13,15 @@ function grid.create(parent, tip, onSelect)
     local entries, cells = {}, {}
     local selected
     local render
+    local slotId = id.Sprite.RS3_INV_ICON_SLOT_LARGE
 
     local function style(cell, hovered)
-        if cell.entry and cell.entry == selected then
-            cell.background.rgba = hovered and 0x806538FF or 0x66502DFF
-        else
-            cell.background.rgba = hovered and 0x494039FF or 0x282521FF
+        local isSelected = cell.entry ~= nil and cell.entry == selected
+        cell.outline.hidden = not (isSelected or hovered)
+        if isSelected then
+            cell.outline.rgba = controls.gold
+        elseif hovered then
+            cell.outline.rgba = 0x9D8051FF
         end
     end
 
@@ -27,12 +30,23 @@ function grid.create(parent, tip, onSelect)
         root:SetPos(((index - 1) % columns) * pitch, ((index - 1) // columns) * pitch)
         root:SetSize(tile, tile)
         root.clickthrough = false
-        local fill = controls.fill(root, 0x282521FF, 0, 0, tile, tile)
+        if slotId then
+            local slot = ui.Sprite.new(root)
+            slot:SetSize(tile, tile)
+            slot.spriteID = slotId
+            slot.clickthrough = true
+        else
+            controls.fill(root, 0x282521FF, 0, 0, tile, tile)
+        end
+        local outline = ui.Rectangle.new(root)
+        outline:SetSize(tile, tile)
+        outline.fill, outline.clickthrough, outline.hidden = false, true, true
+        outline.outlineThickness = 1
         local sprite = ui.Sprite.new(root)
         sprite.clickthrough = true
         local label = controls.label(root, "", 0, 38, tile)
         label.alignHorizontal = ui.AlignMode.CENTRE
-        local cell = { root = root, background = fill, sprite = sprite, label = label }
+        local cell = { root = root, outline = outline, sprite = sprite, label = label }
         local function hover()
             if cell.entry then tip:show(root, cell.entry.name) end
         end

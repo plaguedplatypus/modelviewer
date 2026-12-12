@@ -4,6 +4,7 @@ local colourPicker = require("src/ui/colourPicker")
 local preview = {}
 local minimumZoom, maximumZoom = 1 / 16, 16
 local fallbackPreviewSize = 160
+local maximumTrialSize = 4096
 local wheelZoomStep = 1.25
 local defaultBackground = colourPicker.defaultPreviewBackground
 local backgroundColour = defaultBackground
@@ -59,7 +60,7 @@ function preview.create(parent, owner)
     nameField:SetPos(0, -29, 0, 1)
     nameField:SetWidth(0, 1)
 
-    local selected, drag
+    local selected, drag, trialSize
     local manualScale, renderedScale
     local panX, panY = 0, 0
     local maxPanX, maxPanY = 0, 0
@@ -67,7 +68,7 @@ function preview.create(parent, owner)
         if not selected then return end
         local width, height = viewport.width, viewport.height
         if width < 1 or height < 1 then return end
-        local size = selected.size
+        local size = selected.size or trialSize
         if not size then
             -- The client can draw the ID while the dimensions catalog catches up.
             local side = math.min(fallbackPreviewSize, width, height)
@@ -76,7 +77,7 @@ function preview.create(parent, owner)
             return
         end
         local scale = manualScale or math.min(1, width / size[1], height / size[2])
-        renderedScale = scale
+        renderedScale = selected.size and scale
         local spriteWidth = math.max(1, math.floor(size[1] * scale + 0.5))
         local spriteHeight = math.max(1, math.floor(size[2] * scale + 0.5))
         maxPanX, maxPanY = math.max(0, spriteWidth - width), math.max(0, spriteHeight - height)
@@ -84,11 +85,14 @@ function preview.create(parent, owner)
         sprite:SetSize(spriteWidth, spriteHeight)
         sprite:SetPos(math.max(0, (width - spriteWidth) // 2) - panX,
             math.max(0, (height - spriteHeight) // 2) - panY)
-        controls.mark(actual, manualScale == 1)
-        controls.mark(fit, manualScale == nil)
-        zoomOut.enabled, zoomIn.enabled = scale > minimumZoom, scale < maximumZoom
-        local zoom = string.format("Zoom %.0f%%", 100 * scale)
-        message.content = (maxPanX > 0 or maxPanY > 0) and (zoom .. "  |  Drag to pan") or zoom
+        local caption = "Original size unknown"
+        if selected.size then
+            controls.mark(actual, manualScale == 1)
+            controls.mark(fit, manualScale == nil)
+            zoomOut.enabled, zoomIn.enabled = scale > minimumZoom, scale < maximumZoom
+            caption = string.format("Zoom %.0f%%", 100 * scale)
+        end
+        message.content = (maxPanX > 0 or maxPanY > 0) and (caption .. "  |  Drag to pan") or caption
     end
 
     setScale = function(scale)
@@ -110,6 +114,37 @@ function preview.create(parent, owner)
     end
 
     actual.enabled, fit.enabled, zoomOut.enabled, zoomIn.enabled = false, false, false, false
+
+    -- Trial dimensions affect only the current preview. The catalog remains the source of verified sizes.
+    local sizeControls = ui.Layer.new(parent)
+    sizeControls:SetPos(0, -84, 0, 1)
+    sizeControls:SetSize(0, 28, 1, 0)
+    sizeControls.hidden = true
+    local widthField, heightField
+    local function applyTrialSize()
+        if not selected or selected.size then return end
+        local width = math.tointeger(widthField.content)
+        local height = math.tointeger(heightField.content)
+        if not width or not height or width < 1 or height < 1
+            or width > maximumTrialSize or height > maximumTrialSize then
+            message.content = "Enter width and height from 1 to " .. maximumTrialSize .. " px."
+            return
+        end
+        trialSize, drag = { width, height }, nil
+        bounds.content = string.format("ID %d  |  Preview %d x %d px", selected.id, width, height)
+        setScale(1)
+    end
+    controls.label(sizeControls, "Width", 0, 2, 44)
+    widthField = controls.input(sizeControls, {
+        x = 46, y = 0, width = 52, height = 24, maxLength = 4,
+        filterMode = ui.InputFieldFilterMode.NUMBERS_AS_TEXT, onSubmit = applyTrialSize,
+    })
+    controls.label(sizeControls, "Height", 110, 2, 49)
+    heightField = controls.input(sizeControls, {
+        x = 160, y = 0, width = 52, height = 24, maxLength = 4,
+        filterMode = ui.InputFieldFilterMode.NUMBERS_AS_TEXT, onSubmit = applyTrialSize,
+    })
+    controls.positionedButton(sizeControls, "Apply size", 222, 0, 78, applyTrialSize, 24)
 
     viewport.clickthrough = false
     viewport:Subscribe(ui.Hook.ONRESIZE, layOutSprite)
@@ -137,8 +172,13 @@ function preview.create(parent, owner)
     viewport:Subscribe(ui.Hook.ONMOUSELEAVE, cancelDrag)
 
     local function select(entry)
-        selected, drag = entry, nil
+        selected, drag, trialSize = entry, nil, nil
         local size = entry.size
+        sizeControls.hidden = size ~= nil
+        if not size then
+            widthField.content = tostring(fallbackPreviewSize)
+            heightField.content = tostring(fallbackPreviewSize)
+        end
         sprite.spriteID = entry.id
         sprite.hidden = false
         if not size then

@@ -4,13 +4,18 @@
 
 ### Changes
 
+- Sprite Viewer uses RuneScape’s large inventory slot artwork behind each grid thumbnail. A gold outline marks the selected sprite.
 - Sprite Viewer uses the same dark charcoal preview background as Model Viewer. Click the **Background** swatch to choose a colour, or use **Reset background** to restore dark charcoal.
 
 ### Additions
 
 - Open **Sprite Viewer** from **Plugins → RS Toolkit** to browse a fixed grid of 50 sprites per page. Search by name or ID, or filter by categories such as **Bank**, **Panels**, or **Skills**. **All sprites** includes mobile icons and numbered variants.
-- Select a sprite to see its original dimensions when available. The preview starts in **Fit**. Use the mouse wheel or **+** and **-** to zoom, **100%** to show its original size, or drag to pan. Sprites with unknown dimensions still show a scaled preview. Click the **Sprite name** field and press **Ctrl+A**, then **Ctrl+C** to copy the name.
+- Select a sprite to see its original dimensions when available. The preview starts in **Fit**. Use the mouse wheel or **+** and **-** to zoom, **100%** to show its original size, or drag to pan. For sprites with unknown dimensions, enter a width and height in pixels and click **Apply size** to try them in the preview. Click the **Sprite name** field and press **Ctrl+A**, then **Ctrl+C** to copy the name.
 - The shared window styles now support windows without a title bar and windows with an optional close button.
+
+### Fixes
+
+- Sprite Viewer uses a smaller size catalog keyed by sprite name. Previews keep their proportions when sprite IDs differ between Live and Beta. Sprites with no matching dimensions appear under **Unknown size**.
 
 ## 1.0.2
 
@@ -33,7 +38,7 @@
 ### Additions
 
 - Browse sound effects in **Audio Browser**. Search **Sounds** or **Favorites** by name or ID, copy the selected sound's API reference, and preview it through the game's Sound Effects volume. The gear button opens settings for stopping previews on tab change or close and remembering searches and selections.
-- RS Toolkit saves audio favorites and preferences between sessions. If installed under a different plugin identity from standalone RS audio, it starts with defaults and an empty Favorites tab.
+- RS Toolkit saves audio favorites and preferences between sessions.
 - The **NPC** tab lists base-set animations from the RuneScape cache under **Default** and starts an available idle automatically. NPCs that share a base set share its list. Choose **All Seq** to try other Seqs or **Clear animation** for a still pose.
 - Open **Emotes** on **NPC** or **Models** to search player emotes by name and preview available body animations on compatible models, including emotes you have yet to unlock.
 - Every placed NPC gets a soft, static shadow generated from its size and available picking bounds. Taller NPCs cast longer shadows, and the viewer needs no exported models or shadow files.
@@ -56,7 +61,6 @@
 - **Inventory** matches model config names ending in `_INV`. **Chat Heads** matches whole `CHAT` and `CHATHEAD` tokens. Custom filters can match underscore-separated tokens at any position.
 - Browse assets on the left and animations on the right, with a resizable model preview in the center. The preview shows the asset name and ID at the top and puts **Center**, **Fit model**, **Reset view**, and the background swatch along the bottom. Camera and rotation controls sit below the preview. Find animation details and world placement directly beneath the animation list.
 - The model preview starts with a neutral grey background. Use the swatch to choose a different colour, or **Reset background** to return to grey.
-- Use PrettyUI 1.3.0 to move and resize the model window in Classic mode, including while the game interface is locked.
 
 ### Additions
 
@@ -84,12 +88,9 @@
 
 - RS audio now uses RuneScape's native interface and opens without PrettyUI. Use **Plugins → RS audio → Open Sounds** to open the floating browser and the gear button to open Settings. Existing favorites and preferences carry over.
 - Renamed Audio Browser to RS audio in the Plugins ribbon and browser window.
-- Removed the Music browser and its test button after music playback requests interrupted RuneScape's Music Player. Use Open Sounds to browse and preview sound effects.
-- RS audio starts with default settings and an empty Favorites tab. Reapply your preferences and add your favorite sounds again after updating.
 - Search reuses matching results as you type. Favorites looks up saved sounds directly and keeps them in alphabetical order.
 - Selecting a sound or changing playback status updates the affected rows without redrawing the whole list.
 - Removed the separate Mute preview button. Use the corresponding in-game audio setting to adjust or mute previews.
-- Sounds filter as you type. Results show names and numeric IDs in separate columns, with first and last page controls. Browsing pages and editing search text preserve the selection without starting audio.
 - The Preview panel shows which sound is playing separately from the selected row and its API reference. Use Play/Pause to control playback and Previous or Next to preview neighboring results across pages.
 
 ### Additions
@@ -104,7 +105,6 @@
 
 ### Fixes
 
-- RS audio uses PrettyUI's automatic component ID allocation for its ribbon, windows, and scrolling lists to address the legacy allocation warning.
 - The Go to page label displays in full. At narrow window sizes, the field moves below the page buttons.
 - Previews use the corresponding in-game volume to avoid a client issue that silenced playback below 100%.
-- Fixed an error when closing RS audio after opening its settings on older PrettyUI versions.
+- Fixed an error when closing RS audio after opening its settings.
