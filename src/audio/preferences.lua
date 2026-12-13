@@ -8,7 +8,7 @@ local defaults = {
     rememberSearch = false,
     loop = false,
 }
-local key = "rsAudioPreferences"
+local key = "rsLibraryAudioPreferences"
 
 function preferences.load()
     local saved = PersistentDB:GetStructuredData(key)

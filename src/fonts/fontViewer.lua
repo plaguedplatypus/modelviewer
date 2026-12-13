@@ -62,7 +62,8 @@ function viewer.openWindow()
     if windows.show(window) then return end
     viewer.shutdown()
     window = windows.create({
-        title = "Font Viewer",
+        title = "Font Viewer", 
+        style = "stone",
         width = 760,
         height = 600,
     }, function()

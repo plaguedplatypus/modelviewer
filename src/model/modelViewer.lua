@@ -305,6 +305,7 @@ function viewer.openWindow()
     local height = math.max(minHeight, math.min(725, parent.height))
     window = windows.create({
         title = "Model Viewer",
+        style = "stone",
         width = width,
         height = height,
         minWidth = minWidth,

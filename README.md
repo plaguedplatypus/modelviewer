@@ -1,8 +1,8 @@
-# RS Toolkit
+# RS Library
 
 Preview RuneScape models, fonts, sprites, and sound effects from one place.
 
-Open **Plugins → RS Toolkit**, then choose a tool. Drag a window by its title bar to move it. You can keep multiple tools open at the same time.
+Open **Plugins → RS Library**, then choose a tool. Drag a window by its title bar to move it. You can keep multiple tools open at the same time.
 
 ## Model Viewer
 

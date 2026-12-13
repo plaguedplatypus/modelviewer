@@ -1,6 +1,6 @@
 -- Owns the single active preview and reports its observed playback state.
 local playback = {}
-local subscription = "rsAudioPlayback"
+local subscription = "rsLibraryAudioPlayback"
 local startTimeoutTicks = 250 -- Five seconds at the client's 50 Hz logic rate.
 local current
 

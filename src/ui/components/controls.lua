@@ -1,4 +1,4 @@
--- Builds shared native controls, with label and toggle helpers for toolkit views.
+-- Builds shared native controls, with label and toggle helpers for RS Library views.
 local controls = { gold = 0xF3C971FF, textColour = 0xE8DDC7FF }
 local labelFont = "NOTOSANS_15"
 local buttonColour = 0xF5F5F5FF
@@ -96,7 +96,7 @@ function controls.copyField(parent, options)
     return setValue, field
 end
 
--- Keep the native button label style and geometry used by existing toolkit views.
+-- Keep the native button label style and geometry used by existing RS Library views.
 function controls.positionedButton(parent, caption, x, y, width, onPress, height)
     return controls.button(parent, caption, onPress, {
         x = x, y = y, width = width, height = height or 30, keepNativeLabel = true,

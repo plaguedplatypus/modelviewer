@@ -20,7 +20,7 @@ end
 function catalog.load()
     local ok, ids = pcall(function() return id.Sound end)
     if not ok then
-        print("RS audio could not read id.Sound: " .. tostring(ids))
+        print("RS Library Audio Browser could not read id.Sound: " .. tostring(ids))
         return nil
     end
     if not ids then return nil end

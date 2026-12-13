@@ -95,7 +95,7 @@ function windows.create(options, onClose)
     local extraHeight = modal.headerHeight - previousHeader + modal.borderWidth - previousEdge
     local window = modal.new(host, {
         title = options.title,
-        style = "stone",
+        style = options.style or "stone",
         width = options.width + extraWidth,
         height = options.height + extraHeight,
         minWidth = options.minWidth and options.minWidth + extraWidth,

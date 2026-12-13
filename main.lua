@@ -22,19 +22,19 @@ local function cancelInput()
     tooltip.hideAll()
 end
 
-Event.ContentLayerReady.Subscribe("rsToolkitRibbon", function(event)
+Event.ContentLayerReady.Subscribe("rsLibraryRibbon", function(event)
     ribbon.mount(event.component, tools)
 end)
-Event.Logic.Subscribe("rsToolkitUi", function()
+Event.Logic.Subscribe("rsLibraryUi", function()
     dragCapture.update()
     tooltip.update()
     for _, tool in ipairs(tools) do tool.update() end
     colourPicker.update()
 end)
-Event.WindowFocusChanged.Subscribe("rsToolkitFocus", function(event)
+Event.WindowFocusChanged.Subscribe("rsLibraryFocus", function(event)
     if not event.hasFocus then cancelInput() end
 end)
-Event.GameStateChanged.Subscribe("rsToolkitGameState", function(event)
+Event.GameStateChanged.Subscribe("rsLibraryGameState", function(event)
     local leavingGame = event.oldState == GameState.GAME and event.newState ~= GameState.GAME
     if leavingGame then
         cancelInput()
@@ -48,10 +48,10 @@ Event.GameStateChanged.Subscribe("rsToolkitGameState", function(event)
 end)
 
 function PluginShutdown()
-    Event.ContentLayerReady.Unsubscribe("rsToolkitRibbon")
-    Event.Logic.Unsubscribe("rsToolkitUi")
-    Event.WindowFocusChanged.Unsubscribe("rsToolkitFocus")
-    Event.GameStateChanged.Unsubscribe("rsToolkitGameState")
+    Event.ContentLayerReady.Unsubscribe("rsLibraryRibbon")
+    Event.Logic.Unsubscribe("rsLibraryUi")
+    Event.WindowFocusChanged.Unsubscribe("rsLibraryFocus")
+    Event.GameStateChanged.Unsubscribe("rsLibraryGameState")
     cancelInput()
     colourPicker.closeAll()
     for _, tool in ipairs(tools) do tool.shutdown() end

@@ -337,8 +337,8 @@ local function removeItem(item)
     if item == active then active = nil end
     drawOrder = {}
     if #placed == 0 then
-        Event.Draw.Unsubscribe("modelview_placed")
-        Event.MiniMenuReady.Unsubscribe("modelview_remove")
+        Event.Draw.Unsubscribe("rsLibraryModelPlaced")
+        Event.MiniMenuReady.Unsubscribe("rsLibraryModelRemove")
     end
     pcall(function() item.group:Destroy() end)
     return true
@@ -369,8 +369,8 @@ end
 function placement.clear()
     local count = #placed
     if count == 0 then return 0 end
-    Event.Draw.Unsubscribe("modelview_placed")
-    Event.MiniMenuReady.Unsubscribe("modelview_remove")
+    Event.Draw.Unsubscribe("rsLibraryModelPlaced")
+    Event.MiniMenuReady.Unsubscribe("rsLibraryModelRemove")
     for _, item in ipairs(placed) do
         pcall(function() item.group:Destroy() end)
     end
@@ -385,8 +385,8 @@ end
 function placement.cancel()
     if not placing then return end
     placing = false
-    Event.MiniMenuReady.Unsubscribe("modelview_place")
-    Event.Draw.Unsubscribe("modelview_cursor")
+    Event.MiniMenuReady.Unsubscribe("rsLibraryModelPlace")
+    Event.Draw.Unsubscribe("rsLibraryModelCursor")
     if placeButton then placeButton.label = "Place on tile..." end
 end
 
@@ -509,8 +509,8 @@ local function placeAt(coord)
     drawOrder = {}
     viewportBounds = nil
     if #placed == 1 then
-        Event.Draw.Subscribe("modelview_placed", drawPlaced)
-        Event.MiniMenuReady.Subscribe("modelview_remove", offerRemoval)
+        Event.Draw.Subscribe("rsLibraryModelPlaced", drawPlaced)
+        Event.MiniMenuReady.Subscribe("rsLibraryModelRemove", offerRemoval)
     end
     -- Each tab remembers its own Seq. Loc shapes can contain several models.
     if kind == "loc" then
@@ -559,10 +559,10 @@ function placement.toggle()
         }
         tileOutline.lines = { 0, 1, 1, 2, 2, 3, 3, 0 }
     end
-    Event.Draw.Subscribe("modelview_cursor", drawCursor)
+    Event.Draw.Subscribe("rsLibraryModelCursor", drawCursor)
     -- Only add the action when the cursor points at a game tile. Selecting it
     -- captures that tile without sending a walk command to the game.
-    Event.MiniMenuReady.Subscribe("modelview_place", function(event)
+    Event.MiniMenuReady.Subscribe("rsLibraryModelPlace", function(event)
         if not placing then return end
         local cursor = Mouse.GetPosition()
         local coord = cursor and ScreenConvert.ScreenToCoordGrid(cursor)

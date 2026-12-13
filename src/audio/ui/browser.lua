@@ -12,7 +12,7 @@ local browser = {}
 local window, settings, tip
 local activePage
 local pages = {}
-local clickSubscription = "rsAudioClick"
+local clickSubscription = "rsLibraryAudioClick"
 local doubleClickTicks = 20 -- 400 ms at 50 logic ticks per second.
 local pendingClick
 
@@ -41,7 +41,7 @@ local function openSettings()
     tip:hide()
     if windows.show(window.dialog) then return end
     local dialog = windows.create({
-        title = "RS audio Settings", width = 400, height = 190,
+        title = "Audio Browser Settings", style = "stone", width = 400, height = 190,
         owner = window, retainOnClose = true,
     })
     if not dialog then return end
@@ -68,7 +68,7 @@ local function buildWindow(parent)
     local width = math.max(460, math.min(700, parent.width))
     local height = math.max(455, math.min(645, parent.height))
     window = windows.create({
-        title = "RS audio", width = width, height = height,
+        title = "Audio Browser", style = "stone", width = width, height = height,
     }, function()
         clearPendingClick()
         activePage.setVisible(false)
@@ -212,7 +212,7 @@ local function buildWindow(parent)
         gear.spriteID = gearId
         gear.clickthrough = true
     end
-    tip:bind(settingsButton, "RS audio Settings")
+    tip:bind(settingsButton, "Audio Browser Settings")
     activate("Sounds")
 end
 

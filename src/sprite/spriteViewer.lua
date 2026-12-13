@@ -35,7 +35,7 @@ function viewer.openWindow()
     if windows.show(window) then return end
     viewer.shutdown()
     window = windows.create({
-        title = "Sprite Viewer", width = 1110, height = 560, minWidth = 980, minHeight = 480,
+        title = "Sprite Viewer", style = "stone", width = 1110, height = 560, minWidth = 980, minHeight = 480,
     }, function()
         viewer.cancelInput()
         colourPicker.close(window)

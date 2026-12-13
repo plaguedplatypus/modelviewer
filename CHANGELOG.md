@@ -4,17 +4,19 @@
 
 ### Changes
 
+- The plugin is now **RS Library**. Open its tools from **Plugins → RS Library**. Audio Browser starts with default settings and an empty Favorites list under the new name.
 - Sprite Viewer uses RuneScape’s large inventory slot artwork behind each grid thumbnail. A gold outline marks the selected sprite.
 - Sprite Viewer uses the same dark charcoal preview background as Model Viewer. Click the **Background** swatch to choose a colour, or use **Reset background** to restore dark charcoal.
 
 ### Additions
 
-- Open **Sprite Viewer** from **Plugins → RS Toolkit** to browse a fixed grid of 50 sprites per page. Search by name or ID, or filter by categories such as **Bank**, **Panels**, or **Skills**. **All sprites** includes mobile icons and numbered variants.
+- Open **Sprite Viewer** from **Plugins → RS Library** to browse a fixed grid of 50 sprites per page. Search by name or ID, or filter by categories such as **Bank**, **Panels**, or **Skills**. **All sprites** includes mobile icons and numbered variants.
 - Select a sprite to see its original dimensions when available. The preview starts in **Fit**. Use the mouse wheel or **+** and **-** to zoom, **100%** to show its original size, or drag to pan. For sprites with unknown dimensions, enter a width and height in pixels and click **Apply size** to try them in the preview. Click the **Sprite name** field and press **Ctrl+A**, then **Ctrl+C** to copy the name.
 - The shared window styles now support windows without a title bar and windows with an optional close button.
 
 ### Fixes
 
+- Tool windows and dialogs now use the selected frame style when they open.
 - Sprite Viewer uses a smaller size catalog keyed by sprite name. Previews keep their proportions when sprite IDs differ between Live and Beta. Sprites with no matching dimensions appear under **Unknown size**.
 
 ## 1.0.2
