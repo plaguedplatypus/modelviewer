@@ -37,3 +37,9 @@ Use the gear button to choose when playback stops and whether the browser rememb
 3. Click the **Sprite name** field and press **Ctrl+A**, then **Ctrl+C** to copy it.
 
 Click the **Background** swatch to change the sprite preview colour. Use **Reset background** to restore the default dark charcoal.
+
+## StyleSheet Viewer
+
+1. Search for a built-in style by name or ID, or filter by component type. The list shows styles with a native preview.
+2. Adjust the sample with the controls beneath it. Press **Enter** to apply a size or text change. Use **Reset preview** to restore the sample settings and background.
+3. Click **Name**, **ID**, or **Lua reference** and press **Ctrl+A**, then **Ctrl+C** to copy it.

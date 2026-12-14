@@ -47,10 +47,10 @@ end
 -- Configure the native field, including its input filter and optional handlers.
 function controls.input(parent, options)
     local input = ui.InputField.new(parent)
-    input.stylesheetID = id.StyleSheet.INPUT_DEFAULT
+    input.stylesheetID = id.StyleSheet.INPUT_SEARCHBOX_24PX
     input.clickthrough = false
     input:SetPos(options.x, options.y)
-    input:SetSize(options.width, options.height or 28)
+    input:SetSize(options.width, options.height or 24)
     if options.maxLength then
         input:Setup(ui.TextContentVisibilityMode.VISIBLE,
             options.filterMode or ui.InputFieldFilterMode.NONE, options.maxLength)

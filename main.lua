@@ -2,6 +2,7 @@ local modelViewer = require("src/model/modelViewer")
 local fontViewer = require("src/fonts/fontViewer")
 local audioBrowser = require("src/audio/ui/browser")
 local spriteViewer = require("src/sprite/spriteViewer")
+local styleViewer = require("src/styles/styleViewer")
 local ribbon = require("src/ui/ribbon")
 local colourPicker = require("src/ui/colourPicker")
 local dragCapture = require("src/ui/components/dragCapture")
@@ -12,6 +13,7 @@ local tools = {
     { label = "Font Viewer", open = fontViewer.openWindow, update = fontViewer.update, shutdown = fontViewer.shutdown },
     { label = "Audio Browser", open = audioBrowser.open, update = audioBrowser.update, shutdown = audioBrowser.shutdown },
     { label = "Sprite Viewer", open = spriteViewer.openWindow, update = spriteViewer.update, shutdown = spriteViewer.shutdown },
+    { label = "StyleSheet Viewer", open = styleViewer.openWindow, update = styleViewer.update, shutdown = styleViewer.shutdown },
 }
 
 local function cancelInput()

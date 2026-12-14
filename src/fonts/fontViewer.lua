@@ -8,7 +8,7 @@ local windows = require("src/ui/components/window")
 
 local viewer = {}
 local window
-local defaultBackground = 0x1B1917
+local defaultBackground = colourPicker.defaultPreviewBackground
 local backgroundColour = defaultBackground
 local defaultFontColour = 0xE8DDC7
 local fontColour = defaultFontColour
