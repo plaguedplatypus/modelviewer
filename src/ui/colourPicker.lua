@@ -1,7 +1,7 @@
 -- Owns the native RGB editor for each preview window's colour swatches.
 local controls = require("src/ui/components/controls")
 local button, fill = controls.positionedButton, controls.fill
-local windows = require("src/ui/components/window")
+local windows = require("src/ui/windows/toolWindow")
 
 local picker = { defaultPreviewBackground = 0x12110F }
 local editors = {}

@@ -5,7 +5,7 @@ local catalog = require("src/audio/catalog")
 local uiParts = require("src/ui/components/controls")
 local results = require("src/audio/ui/results")
 local player = require("src/audio/ui/player")
-local windows = require("src/ui/components/window")
+local windows = require("src/ui/windows/toolWindow")
 local tooltip = require("src/ui/components/compactTooltip")
 
 local browser = {}

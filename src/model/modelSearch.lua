@@ -2,7 +2,7 @@
 local modelCatalog = require("src/model/catalog/modelCatalog")
 local search = require("src/search")
 local catalogCategories = require("src/model/catalog/catalogCategories")
-local rowScroll = require("src/ui/components/rowScroll")
+local rowScroll = require("src/ui/rowScroll")
 
 local modelSearch = {}
 local catalogBatchSize = 3000

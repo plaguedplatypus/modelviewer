@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changes
+
+- Moved the viewer window and scrolling row layouts out of the shared UI library so their behavior can be maintained with the viewer tools.
+
 ## 1.2.1
 
 ### Additions

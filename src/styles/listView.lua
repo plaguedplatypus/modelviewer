@@ -1,6 +1,6 @@
 -- Renders recycled stylesheet results using the shared scrollbar.
 local controls = require("src/ui/components/controls")
-local rowScroll = require("src/ui/components/rowScroll")
+local rowScroll = require("src/ui/rowScroll")
 local listView = {}
 local rowHeight = 24
 

@@ -5,7 +5,7 @@ local preview = require("src/sprite/preview")
 local controls = require("src/ui/components/controls")
 local colourPicker = require("src/ui/colourPicker")
 local tooltip = require("src/ui/components/compactTooltip")
-local windows = require("src/ui/components/window")
+local windows = require("src/ui/windows/toolWindow")
 
 local viewer = {}
 local window, tip, cancelDrag

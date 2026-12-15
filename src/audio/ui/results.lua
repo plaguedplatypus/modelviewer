@@ -1,7 +1,7 @@
 -- Shows one searchable catalog using a pooled page of rows inside a native viewport.
 local catalog = require("src/audio/catalog")
 local uiParts = require("src/ui/components/controls")
-local windows = require("src/ui/components/window")
+local windows = require("src/ui/windows/toolWindow")
 
 local results = {}
 local rowHeight = 24

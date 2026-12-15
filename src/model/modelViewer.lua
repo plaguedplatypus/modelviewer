@@ -8,7 +8,7 @@ local framing = require("src/model/previewFraming")
 local controls = require("src/ui/components/controls")
 local button, label = controls.positionedButton, controls.text
 local colourPicker = require("src/ui/colourPicker")
-local windows = require("src/ui/components/window")
+local windows = require("src/ui/windows/toolWindow")
 
 local viewer = {}
 local window

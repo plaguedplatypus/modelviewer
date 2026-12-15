@@ -1,6 +1,6 @@
 -- Adapts the shared pixel scroll view to the viewers' recycled, fixed-height rows.
 local scrollView = require("src/ui/components/scrollView")
-local windows = require("src/ui/components/window")
+local windows = require("src/ui/windows/toolWindow")
 
 local rowScroll = { barWidth = scrollView.barWidth, inset = 4 }
 

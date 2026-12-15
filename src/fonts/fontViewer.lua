@@ -3,8 +3,8 @@ local search = require("src/search")
 local controls = require("src/ui/components/controls")
 local button = controls.positionedButton
 local colourPicker = require("src/ui/colourPicker")
-local rowScroll = require("src/ui/components/rowScroll")
-local windows = require("src/ui/components/window")
+local rowScroll = require("src/ui/rowScroll")
+local windows = require("src/ui/windows/toolWindow")
 
 local viewer = {}
 local window

@@ -3,7 +3,7 @@ local catalog = require("src/styles/catalog")
 local preview = require("src/styles/preview")
 local listView = require("src/styles/listView")
 local controls = require("src/ui/components/controls")
-local windows = require("src/ui/components/window")
+local windows = require("src/ui/windows/toolWindow")
 local colourPicker = require("src/ui/colourPicker")
 
 local viewer = {}
