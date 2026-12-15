@@ -1,8 +1,8 @@
-# RS Library
+# Model Viewer (PLUS)
 
 Preview RuneScape models, fonts, sprites, and sound effects from one place.
 
-Open **Plugins → RS Library**, then choose a tool. Drag a window by its title bar to move it. You can keep multiple tools open at the same time.
+Open **Plugins → Model Viewer +**, then choose a tool. Drag a window by its title bar to move it. You can keep multiple tools open at the same time.
 
 ## Model Viewer
 
