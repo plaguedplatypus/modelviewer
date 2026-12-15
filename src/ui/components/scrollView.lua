@@ -170,13 +170,16 @@ function scrollView:destroy()
     self.grip, self.hasGrip = nil, nil
 end
 
--- captureLayer is optional. isCaptureAttached can also gate input when an owner is replaced.
--- barBottomInset shortens the scrollbar only. onScroll runs after the offset changes.
+-- Create a viewport with an optional thumb capture layer. isCaptureAttached gates
+-- input when the owner is replaced. barBottomInset shortens only the scrollbar.
+-- virtual leaves row placement to the caller. onScroll runs after the offset changes.
+-- immediateWheel skips easing, and fullTrackPage moves a viewport height on track clicks.
+-- interceptInput disables clickthrough on the root. raiseCaptureOnDrag raises the capture layer.
 function scrollView.new(parent, options, captureLayer, isCaptureAttached)
     local root = ui.Layer.new(parent)
     root:SetPos(options.x or 0, options.y or 0)
     root:SetSize(options.width, options.height)
-    root.clickthrough = false
+    if options.interceptInput then root.clickthrough = false end
     local viewport = ui.Layer.new(root)
     local content = ui.Layer.new(viewport, 0)
     local bar = ui.Layer.new(root)
@@ -261,7 +264,7 @@ function scrollView.new(parent, options, captureLayer, isCaptureAttached)
         dragCapture.bind(grip, view.hasGrip, function()
             if not canGrab(view) then return end
             view.wheelTarget = nil
-            captureLayer:MoveToFront()
+            if options.raiseCaptureOnDrag then captureLayer:MoveToFront() end
             local start = view.scrollY
             local ratio = (view.contentHeight - root.height) / view.thumbTravel
             return function(_, dy)

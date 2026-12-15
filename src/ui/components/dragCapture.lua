@@ -1,5 +1,6 @@
 -- Tracks one drag at a time on the plugin's screen-sized UI layers.
-local dragCapture = {}
+-- Enable checkTargetOnInput to also check attachment and visibility in queued pointer hooks.
+local dragCapture = { checkTargetOnInput = false }
 local active
 
 -- Release the active drag and restore the original grip bounds if they still exist.
@@ -19,7 +20,9 @@ function dragCapture.bind(handle, isAttached, begin)
     handle.clickthrough = false
     -- Save the grip bounds and pointer origin when this handle acquires the drag.
     handle:Subscribe(ui.Hook.ONCLICK, function(_, x, y)
-        if active or not isAttached() or not handle.visibleGlobal then return false end
+        if active or not isAttached() or (dragCapture.checkTargetOnInput and not handle.visibleGlobal) then
+            return false
+        end
         local move = begin()
         if not move then return false end
         active = {
@@ -33,7 +36,7 @@ function dragCapture.bind(handle, isAttached, begin)
     handle:Subscribe(ui.Hook.ONHOLD, function(_, x, y)
         local drag = active
         if drag and drag.handle == handle and drag.expanded and not drag.released
-            and drag.isAttached() and handle.visibleGlobal then
+            and (not dragCapture.checkTargetOnInput or (drag.isAttached() and handle.visibleGlobal)) then
             drag.move(x - drag.startX, y - drag.startY)
         end
         return false

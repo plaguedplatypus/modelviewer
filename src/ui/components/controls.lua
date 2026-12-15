@@ -1,6 +1,9 @@
--- Builds shared native controls, with label and toggle helpers for RS Library views.
-local controls = { gold = 0xF3C971FF, textColour = 0xE8DDC7FF }
-local labelFont = "NOTOSANS_15"
+-- Builds native controls and provides consistent text and toggle styling.
+local controls = {
+    gold = 0xF3C971FF,
+    textColour = 0xE8DDC7FF,
+    labelFont = id.Font.NOTOSANS_15,
+}
 local buttonColour = 0xF5F5F5FF
 
 -- Create a native button with a centred, single-line label and optional press handler.
@@ -13,7 +16,7 @@ function controls.button(parent, label, onPress, options)
     button.label = label
     button.enabled = onPress ~= nil and not options.disabled
     if not options.keepNativeLabel then
-        button.text.font = id.Font[labelFont]
+        button.text.font = controls.labelFont
         button.text:AlignTo(ui.AlignMode.CENTRE)
         button.text.maxLines = 1
         local colour = options.disabled and options.disabledColour or options.colour
@@ -33,7 +36,7 @@ function controls.checks(parent, choices, options)
         check:SetPos(options.x, options.y + (index - 1) * rowHeight)
         check:SetSize(options.width, rowHeight)
         check.label = choice.text
-        check.text.font = id.Font[labelFont]
+        check.text.font = controls.labelFont
         check.buttonSize = 16
         check.value = choice.selected == true
         check.enabled = not choice.disabled
@@ -44,14 +47,15 @@ function controls.checks(parent, choices, options)
     end
 end
 
--- Configure the native field, including its input filter and optional handlers.
+-- Create a field with an optional stylesheet, filter, length limit, and edit handlers.
+-- Without a filter or limit, keep the stylesheet's native input setup.
 function controls.input(parent, options)
     local input = ui.InputField.new(parent)
-    input.stylesheetID = id.StyleSheet.INPUT_SEARCHBOX_24PX
+    input.stylesheetID = options.stylesheetId or id.StyleSheet.INPUT_SEARCHBOX_24PX
     input.clickthrough = false
     input:SetPos(options.x, options.y)
     input:SetSize(options.width, options.height or 24)
-    if options.maxLength then
+    if options.maxLength or options.filterMode then
         input:Setup(ui.TextContentVisibilityMode.VISIBLE,
             options.filterMode or ui.InputFieldFilterMode.NONE, options.maxLength)
     end
@@ -96,13 +100,14 @@ function controls.copyField(parent, options)
     return setValue, field
 end
 
--- Keep the native button label style and geometry used by existing RS Library views.
+-- Place a button with its native label styling and a default height of 30 interface units.
 function controls.positionedButton(parent, caption, x, y, width, onPress, height)
     return controls.button(parent, caption, onPress, {
         x = x, y = y, width = width, height = height or 30, keepNativeLabel = true,
     })
 end
 
+-- Draw click-through text with optional colour and height.
 function controls.text(parent, caption, x, y, width, colour, height)
     local text = ui.Text.new(parent)
     text:SetPos(x, y)
@@ -114,6 +119,7 @@ function controls.text(parent, caption, x, y, width, colour, height)
     return text
 end
 
+-- Draw a vertically centred, single-line label.
 function controls.label(parent, caption, x, y, width, colour)
     local text = controls.text(parent, caption, x, y, width, colour)
     text.alignVertical = ui.AlignMode.CENTRE
@@ -121,6 +127,7 @@ function controls.label(parent, caption, x, y, width, colour)
     return text
 end
 
+-- Set a button label colour to reflect its active state.
 function controls.mark(button, active)
     button.text.rgba = active and controls.gold or controls.textColour
 end
@@ -144,6 +151,7 @@ function controls.toggle(parent, caption, x, y, width, active, onChange)
     return button, setActive
 end
 
+-- Draw a solid, click-through rectangle.
 function controls.fill(parent, colour, x, y, width, height)
     local rectangle = ui.Rectangle.new(parent)
     rectangle:SetPos(x, y)

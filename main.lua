@@ -8,6 +8,9 @@ local colourPicker = require("src/ui/colourPicker")
 local dragCapture = require("src/ui/components/dragCapture")
 local tooltip = require("src/ui/components/compactTooltip")
 
+-- Reject queued pointer hooks when a viewer is hidden or detached between Logic ticks.
+dragCapture.checkTargetOnInput = true
+
 local tools = {
     { label = "Model Viewer", open = modelViewer.openWindow, update = modelViewer.update, shutdown = modelViewer.shutdown },
     { label = "Font Viewer", open = fontViewer.openWindow, update = fontViewer.update, shutdown = fontViewer.shutdown },

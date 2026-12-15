@@ -79,7 +79,7 @@ local function buildWindow(parent)
 
     if not window then return end
     local owner = window
-    tip = tooltip.new(owner.surface, owner.isAttached)
+    tip = tooltip.new(owner.surface, owner.isAttached, { dismissWhenTargetUnavailable = true })
     local content = window.content
     local inset, footerHeight = 10, 141
     local contentWidth = content.width - 2 * inset

@@ -5,6 +5,7 @@
 ### Changes
 
 - Moved the viewer window and scrolling row layouts out of the shared UI library so their behavior can be maintained with the viewer tools.
+- Aligned the shared UI components with the other plugins while retaining the viewer textures, focus cleanup, and list input behavior.
 
 ## 1.2.1
 

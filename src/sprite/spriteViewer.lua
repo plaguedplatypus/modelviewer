@@ -58,7 +58,7 @@ function viewer.openWindow()
 
     local select
     select, cancelDrag = preview.create(details, window)
-    tip = tooltip.new(window.surface, window.isAttached)
+    tip = tooltip.new(window.surface, window.isAttached, { dismissWhenTargetUnavailable = true })
 
     local entries = catalog.load()
     local matches, page, pageCount = entries, 1, 1

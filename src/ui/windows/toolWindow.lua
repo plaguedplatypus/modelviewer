@@ -29,6 +29,8 @@ function windows.addScrollView(window, parent, options)
     options.isBlocked = function()
         return windows.isAttached(window.dialog) and window.dialog.isOpen
     end
+    options.interceptInput = true
+    options.raiseCaptureOnDrag = true
     local view = scrollView.new(parent, options, window.surface, window.isAttached)
     table.insert(window.scrollViews, view)
     return view
@@ -93,9 +95,11 @@ function windows.create(options, onClose)
     local previousEdge, previousHeader = 3, 26
     local extraWidth = 2 * (modal.borderWidth - previousEdge)
     local extraHeight = modal.headerHeight - previousHeader + modal.borderWidth - previousEdge
+    local style = options.style or "stone"
     local window = modal.new(host, {
         title = options.title,
-        style = options.style or "stone",
+        style = style,
+        backgroundSpriteId = style == "stone" and id.Sprite.RS3_CHILD_CONTENT_TILE or nil,
         width = options.width + extraWidth,
         height = options.height + extraHeight,
         minWidth = options.minWidth and options.minWidth + extraWidth,
