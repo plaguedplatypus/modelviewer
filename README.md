@@ -21,6 +21,7 @@ Open **Plugins → RS Library**, then choose a tool. Drag a window by its title 
 1. Enter a font name or ID, click **Search**, and select a result.
 2. Type your own text and click **Update sample**.
 3. Click **Background** or **Font colour** to change the colours. Click **Reset colours** to restore the defaults.
+4. Click **Font name** and press **Ctrl+A**, then **Ctrl+C** to copy the selected font's name.
 
 ## Audio Browser
 

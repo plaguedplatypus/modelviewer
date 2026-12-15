@@ -84,7 +84,9 @@ function viewer.openWindow()
 
     label(content, "Preview text", 336, 10, 390, 0xF3C971FF)
     local sample = field(content, "The quick brown fox jumps over the lazy dog 0123456789", 336, 39, 390)
-    local chosen = label(content, "Select a font", 336, 85, 390, 0xF3C971FF)
+    label(content, "Font name", 336, 85, 78, 0xF3C971FF)
+    local setFontName = controls.copyField(content, { x = 418, y = 80, width = 236 })
+    local selectedIdLabel = label(content, "", 662, 85, 64)
     local panel = ui.Rectangle.new(content)
     panel:SetPos(336, 120)
     panel:SetSize(390, 320)
@@ -119,7 +121,8 @@ function viewer.openWindow()
 
     local function selectFont(fontId)
         selectedId = fontId
-        chosen.content = fontId .. "  " .. names[fontId]
+        setFontName(names[fontId])
+        selectedIdLabel.content = "ID " .. fontId
         preview.font = fontId
         status.content = "Some fonts contain only icons or special glyphs."
         updateSample()

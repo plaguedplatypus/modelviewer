@@ -11,6 +11,7 @@
 
 ### Additions
 
+- Copy the selected font's name in Font Viewer by clicking **Font name** and pressing **Ctrl+A**, then **Ctrl+C**.
 - Added an API stylesheet viewer with most of the styles available, some still need setup.
 - StyleSheet Viewer shows one sample per available style.
 
